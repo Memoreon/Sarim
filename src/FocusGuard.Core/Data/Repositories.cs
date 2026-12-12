@@ -118,13 +118,7 @@ public sealed class BlockListRepository(FocusGuardDatabase db)
         return lists.Select(l => l with { Rules = byList[l.Id].ToList() }).ToList();
     }
 
-    private static string RequireName(string name)
-    {
-        var trimmed = name?.Trim() ?? "";
-        if (trimmed.Length == 0)
-            throw new ArgumentException("Blocklist name cannot be blank.", nameof(name));
-        return trimmed;
-    }
+    private static string RequireName(string name) => InputLimits.RequireDisplayName(name, "Blocklist");
 }
 
 public sealed class ScheduleRepository(FocusGuardDatabase db)
@@ -221,13 +215,7 @@ public sealed class ScheduleRepository(FocusGuardDatabase db)
         return schedules.Select(s => s with { Windows = bySchedule[s.Id].ToList() }).ToList();
     }
 
-    private static string RequireName(string name)
-    {
-        var trimmed = name?.Trim() ?? "";
-        if (trimmed.Length == 0)
-            throw new ArgumentException("Schedule name cannot be blank.", nameof(name));
-        return trimmed;
-    }
+    private static string RequireName(string name) => InputLimits.RequireDisplayName(name, "Schedule");
 }
 
 public sealed class LockRepository(FocusGuardDatabase db)

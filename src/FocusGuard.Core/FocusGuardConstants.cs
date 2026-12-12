@@ -30,6 +30,9 @@ public static class FocusGuardPaths
     public static string DatabasePath => Path.Combine(DataDirectory, "focusguard.db");
     public static string AuthTokenPath => Path.Combine(DataDirectory, "auth.token");
 
+    /// <summary>Last known lock state for scripts; see <see cref="Locking.LockStateMarker"/>.</summary>
+    public static string LockStatePath => Path.Combine(DataDirectory, "lock-state.json");
+
     /// <summary>When this file exists, destructive enforcement is disabled (see CLAUDE.md §4).</summary>
     public static string DevBypassFlagPath => Path.Combine(DataDirectory, "DEV_BYPASS.flag");
 }

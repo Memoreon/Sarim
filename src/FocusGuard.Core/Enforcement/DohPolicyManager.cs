@@ -1,4 +1,5 @@
 using System.Text.Json;
+using FocusGuard.Core.IO;
 
 namespace FocusGuard.Core.Enforcement;
 
@@ -58,7 +59,18 @@ public sealed class DohPolicyManager(IRegistryStore registry, string backupFileP
         if (!IsApplied)
             return;
 
-        var entries = JsonSerializer.Deserialize<List<BackupEntry>>(File.ReadAllText(backupFilePath)) ?? [];
+        List<BackupEntry> entries;
+        try
+        {
+            entries = JsonSerializer.Deserialize<List<BackupEntry>>(SafeFile.TryReadAllText(backupFilePath) ?? "[]") ?? [];
+        }
+        catch (JsonException)
+        {
+            // Backup is unreadable: the originals are lost, so remove what FocusGuard enforces rather than
+            // leaving browsers' secure DNS switched off forever.
+            entries = DesiredValues.Select(d => BackupEntry.From(d.KeyPath, d.ValueName, null)).ToList();
+        }
+
         foreach (var entry in entries)
         {
             var original = entry.ToValue();
@@ -73,10 +85,7 @@ public sealed class DohPolicyManager(IRegistryStore registry, string backupFileP
 
     private void WriteBackup(List<BackupEntry> entries)
     {
-        Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(backupFilePath))!);
-        var temp = backupFilePath + ".tmp";
-        File.WriteAllText(temp, JsonSerializer.Serialize(entries));
-        File.Move(temp, backupFilePath, overwrite: true);
+        SafeFile.WriteAllTextAtomic(backupFilePath, JsonSerializer.Serialize(entries));
     }
 
     private sealed record BackupEntry(string KeyPath, string ValueName, string Kind, int? Dword, string? Text)

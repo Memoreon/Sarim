@@ -62,6 +62,37 @@ public sealed class PipeServerTests : IAsyncLifetime
         Assert.True(response.Success);
     }
 
+    [Fact]
+    public async Task Client_refuses_a_pipe_owned_by_an_untrusted_account()
+    {
+        // A standard user could squat the pipe name while the service is down; the UI must not talk to it.
+        var client = new FocusGuardPipeClient(_pipeName, TimeSpan.FromSeconds(5), isTrustedServerOwner: _ => false);
+
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => client.SendAsync(new IpcRequest(IpcCommands.GetStatus), CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task Client_sees_the_account_that_created_the_pipe()
+    {
+        System.Security.Principal.SecurityIdentifier? seen = null;
+        var client = new FocusGuardPipeClient(_pipeName, TimeSpan.FromSeconds(5), isTrustedServerOwner: sid => { seen = sid; return true; });
+
+        var response = await client.SendAsync(new IpcRequest(IpcCommands.GetStatus), CancellationToken.None);
+
+        Assert.True(response.Success);
+        Assert.NotNull(seen);
+        var me = System.Security.Principal.WindowsIdentity.GetCurrent();
+        Assert.True(seen == me.User || seen == me.Owner, $"owner {seen} is neither {me.User} nor {me.Owner}");
+    }
+
+    [Theory]
+    [InlineData("S-1-5-18", true)]
+    [InlineData("S-1-5-32-544", true)]
+    [InlineData("S-1-5-21-1-2-3-1001", false)]
+    [InlineData("S-1-1-0", false)]
+    public void Only_system_and_administrators_count_as_the_genuine_service(string sid, bool trusted) =>
+        Assert.Equal(trusted, FocusGuardPipeClient.IsServiceAccountOwner(new System.Security.Principal.SecurityIdentifier(sid)));
+
     private sealed class EchoHandler : IIpcRequestHandler
     {
         public Task<IpcResponse> HandleAsync(IpcRequest request, CancellationToken cancellationToken) =>

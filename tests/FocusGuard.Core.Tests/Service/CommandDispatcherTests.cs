@@ -261,4 +261,81 @@ public class CommandDispatcherTests : DatabaseTestBase
 
         Assert.True(response.Success, response.Error);
     }
+
+    [Fact]
+    public async Task Turning_task_manager_lock_off_is_refused_while_a_lock_enforces()
+    {
+        await Send(IpcCommands.SaveSettings, new ServiceSettings { TaskManagerLockEnabled = true });
+        var list = await NewListWithRule();
+        await LockList(list.Id);
+
+        var response = await Send(IpcCommands.SaveSettings, new ServiceSettings { TaskManagerLockEnabled = false });
+
+        Assert.Equal(IpcErrorCodes.LockActive, response.ErrorCode);
+        Assert.True((await Send(IpcCommands.GetSettings)).GetPayload<ServiceSettings>()!.TaskManagerLockEnabled);
+    }
+
+    [Fact]
+    public async Task Turning_task_manager_lock_on_is_allowed_while_a_lock_enforces()
+    {
+        var list = await NewListWithRule();
+        await LockList(list.Id);
+
+        var response = await Send(IpcCommands.SaveSettings, new ServiceSettings { TaskManagerLockEnabled = true });
+
+        Assert.True(response.Success, response.Error);
+    }
+
+    /// <summary>Phase 4 audit: every pipe command that could loosen, shorten or cancel protection is refused server-side.</summary>
+    [Fact]
+    public async Task No_pipe_command_can_loosen_an_enforcing_lock()
+    {
+        var list = await NewListWithRule();
+        var rule = Assert.Single((await Send(IpcCommands.GetBlockLists)).GetPayload<List<BlockList>>()!.Single().Rules);
+        var schedule = await Ok<Schedule>(IpcCommands.SaveSchedule, new Schedule
+        {
+            Name = "Work", BlockListId = list.Id, Enabled = true,
+            Windows = [new TimeWindow(DayOfWeek.Monday, new TimeOnly(9, 0), new TimeOnly(17, 0))],
+        });
+        await Send(IpcCommands.SaveSettings, new ServiceSettings { DohEnforcementEnabled = true, TaskManagerLockEnabled = true });
+        var lck = await LockList(list.Id);
+
+        var attempts = new (string Command, object Payload)[]
+        {
+            (IpcCommands.RenameBlockList, new RenameBlockListRequest(list.Id, "Renamed")),
+            (IpcCommands.SetBlockListEnabled, new SetEnabledRequest(list.Id, false)),
+            (IpcCommands.DeleteBlockList, new IdRequest(list.Id)),
+            (IpcCommands.RemoveRule, new IdRequest(rule.Id)),
+            (IpcCommands.SaveSchedule, schedule with { Enabled = false }),
+            (IpcCommands.SaveSchedule, schedule with { Windows = [] }),
+            (IpcCommands.DeleteSchedule, new IdRequest(schedule.Id)),
+            (IpcCommands.RemoveLock, new IdRequest(lck.Id)),
+            (IpcCommands.SaveSettings, new ServiceSettings { DohEnforcementEnabled = false, TaskManagerLockEnabled = true }),
+            (IpcCommands.SaveSettings, new ServiceSettings { DohEnforcementEnabled = true, TaskManagerLockEnabled = false }),
+        };
+
+        foreach (var (command, payload) in attempts)
+        {
+            var response = await _dispatcher.HandleAsync(IpcRequest.Create(command, payload), CancellationToken.None);
+            Assert.False(response.Success, $"{command} should have been refused");
+            Assert.Equal(IpcErrorCodes.LockActive, response.ErrorCode);
+        }
+
+        // Timer locks cannot be ended early with a random-text challenge either.
+        var challenge = await Send(IpcCommands.RequestUnlockChallenge, new IdRequest(lck.Id));
+        Assert.False(challenge.Success);
+        var submit = await Send(IpcCommands.SubmitUnlockChallenge, new SubmitUnlockRequest(lck.Id, "anything"));
+        Assert.False(submit.Success);
+
+        var status = (await Send(IpcCommands.GetStatus)).GetPayload<ServiceStatus>()!;
+        Assert.True(status.AnyLockEnforcing);
+    }
+
+    [Fact]
+    public async Task Oversized_names_are_rejected_as_invalid_requests()
+    {
+        var response = await Send(IpcCommands.CreateBlockList, new CreateBlockListRequest(new string('x', 500)));
+
+        Assert.Equal(IpcErrorCodes.InvalidRequest, response.ErrorCode);
+    }
 }

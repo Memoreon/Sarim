@@ -36,6 +36,19 @@ public class SettingsRepositoryTests : DatabaseTestBase
     }
 
     [Fact]
+    public async Task Task_manager_lock_is_off_by_default_and_round_trips()
+    {
+        var repo = new SettingsRepository(Db);
+        Assert.False((await repo.GetAsync()).TaskManagerLockEnabled);
+
+        await repo.SaveAsync(new ServiceSettings { DohEnforcementEnabled = false, TaskManagerLockEnabled = true });
+
+        var saved = await repo.GetAsync();
+        Assert.True(saved.TaskManagerLockEnabled);
+        Assert.False(saved.DohEnforcementEnabled);
+    }
+
+    [Fact]
     public async Task Version_1_database_is_migrated_and_keeps_data()
     {
         var path = Path.Combine(TempDirectory, "v1", "focusguard.db");

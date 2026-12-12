@@ -2,7 +2,9 @@ using FocusGuard.Core;
 using FocusGuard.Core.Data;
 using FocusGuard.Core.Enforcement;
 using FocusGuard.Core.Http;
+using FocusGuard.Core.Locking;
 using FocusGuard.Core.Time;
+using FocusGuard.Core.Watchdog;
 using FocusGuard.Service.Enforcement;
 using FocusGuard.Service.Http;
 using FocusGuard.Service.Infrastructure;
@@ -34,13 +36,16 @@ public sealed class FocusGuardServiceOptions
 
 public static class ServiceSetup
 {
+    public static string ResolveDataDirectory(FocusGuardServiceOptions options, string contentRoot) =>
+        Resolve(options.DataDirectory, FocusGuardPaths.DataDirectory, contentRoot);
+
+    private static string Resolve(string? path, string fallback, string contentRoot) =>
+        string.IsNullOrWhiteSpace(path) ? fallback : Path.GetFullPath(path, contentRoot);
+
     public static IServiceCollection AddFocusGuardService(this IServiceCollection services, FocusGuardServiceOptions options, string contentRoot)
     {
-        string Resolve(string? path, string fallback) =>
-            string.IsNullOrWhiteSpace(path) ? fallback : Path.GetFullPath(path, contentRoot);
-
-        var dataDirectory = Resolve(options.DataDirectory, FocusGuardPaths.DataDirectory);
-        var hostsPath = Resolve(options.HostsFilePath, HostsFileManager.DefaultPath);
+        var dataDirectory = ResolveDataDirectory(options, contentRoot);
+        var hostsPath = Resolve(options.HostsFilePath, HostsFileManager.DefaultPath, contentRoot);
 
         services.AddSingleton(options);
         services.AddSingleton<ISystemClock, SystemClock>();
@@ -60,6 +65,11 @@ public static class ServiceSetup
         services.AddSingleton(sp => new HostsFileManager(hostsPath, sp.GetRequiredService<ILogger<HostsFileManager>>()));
         services.AddSingleton<IRegistryStore, WindowsRegistryStore>();
         services.AddSingleton(sp => new DohPolicyManager(sp.GetRequiredService<IRegistryStore>(), Path.Combine(dataDirectory, "doh-backup.json")));
+        services.AddSingleton<IUserHiveRegistry, WindowsUserHiveRegistry>();
+        services.AddSingleton(sp => new TaskManagerPolicyManager(sp.GetRequiredService<IUserHiveRegistry>(), Path.Combine(dataDirectory, "taskmgr-backup.json")));
+        services.AddSingleton(_ => new LockStateMarker(Path.Combine(dataDirectory, "lock-state.json")));
+        services.AddSingleton(sp => new GuardianWatchdog(new WindowsServiceControl(FocusGuardConstants.GuardianServiceName),
+            sp.GetRequiredService<ISystemEnvironmentGuard>(), sp.GetRequiredService<ILogger<GuardianWatchdog>>()));
         services.AddSingleton<IProcessController, WindowsProcessController>();
         services.AddSingleton<ProcessTerminator>();
         services.AddSingleton(sp => new BrowserWatchdog(sp.GetRequiredService<ISystemClock>(), sp.GetRequiredService<HeartbeatTracker>()));
@@ -73,6 +83,7 @@ public static class ServiceSetup
 
         services.AddHostedService<EnforcementWorker>();
         services.AddHostedService<ProcessWorker>();
+        services.AddHostedService<GuardianWatchdogWorker>();
         services.AddHostedService(sp => new PipeServer(options.PipeName, sp.GetRequiredService<CommandDispatcher>(),
             sp.GetRequiredService<ILogger<PipeServer>>()));
 

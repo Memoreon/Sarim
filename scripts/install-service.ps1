@@ -1,0 +1,342 @@
+﻿#Requires -Version 5.1
+<#
+.SYNOPSIS
+    Installs (or upgrades) صَارِم (Sarim): FocusGuard.Service, FocusGuard.Guardian and FocusGuard.UI.
+
+.DESCRIPTION
+    1. Publishes the three apps as self-contained, single-file win-x64 Release builds.
+    2. Copies them (plus the browser extension) to C:\Program Files\Sarim and locks the folder down:
+       SYSTEM and Administrators have Full control; Users have Read & execute only.
+    3. Locks down C:\ProgramData\FocusGuard: SYSTEM and Administrators have Full control; Users may only list the
+       folder and read auth.token. Standard users can't create, change or delete anything there (database,
+       backups, DEV_BYPASS.flag).
+    4. Registers both Windows services as automatic LocalSystem services with restart-on-failure recovery.
+    5. Creates the Start Menu shortcut "صَارِم (Sarim)" and starts the services.
+
+    Re-running the script upgrades in place. Data and locks in C:\ProgramData\FocusGuard are kept; an active lock
+    continues as soon as the service is back (hosts entries stay in place while it restarts).
+
+    Internal names are unchanged on purpose: service names FocusGuard / FocusGuardGuardian, executables
+    FocusGuard.*.exe, pipe FocusGuard_IPC_Pipe, data folder %ProgramData%\FocusGuard.
+
+.PARAMETER InstallDir
+    Where the binaries go. Default: C:\Program Files\Sarim
+
+.PARAMETER NoStart
+    Register everything but don't start the services (useful for inspecting the install first).
+
+.PARAMETER PackageOnly
+    Don't install: publish into -PackageDir (default .\artifacts\Sarim-package) a ready-to-install folder holding the
+    binaries, the extension and both scripts. Needs no admin rights. Use it to test in Windows Sandbox, which has no
+    .NET SDK.
+
+.PARAMETER PackageDir
+    With -PackageOnly: where to write the package. Without it: install from this pre-built package instead of
+    publishing (this is what you run inside Windows Sandbox).
+
+.EXAMPLE
+    powershell -ExecutionPolicy Bypass -File .\scripts\install-service.ps1
+
+.EXAMPLE
+    powershell -ExecutionPolicy Bypass -File .\scripts\install-service.ps1 -PackageOnly
+    # then, inside Windows Sandbox:  C:\Sarim\scripts\install-service.ps1 -PackageDir C:\Sarim
+#>
+[CmdletBinding()]
+param(
+    [string]$InstallDir = (Join-Path $env:ProgramFiles 'Sarim'),
+    [switch]$NoStart,
+    [switch]$PackageOnly,
+    [string]$PackageDir
+)
+
+$ErrorActionPreference = 'Stop'
+Set-StrictMode -Version Latest
+
+# ---------------------------------------------------------------- self-elevation
+$principal = New-Object Security.Principal.WindowsPrincipal([Security.Principal.WindowsIdentity]::GetCurrent())
+if (-not $PackageOnly -and -not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
+    Write-Host 'Administrator rights are required; asking Windows to elevate...' -ForegroundColor Yellow
+    $relaunch = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-NoExit', '-File', "`"$PSCommandPath`"")
+    foreach ($p in $PSBoundParameters.GetEnumerator()) {
+        if ($p.Value -is [System.Management.Automation.SwitchParameter]) {
+            if ($p.Value.IsPresent) { $relaunch += "-$($p.Key)" }
+        } else {
+            $relaunch += "-$($p.Key)"; $relaunch += "`"$($p.Value)`""
+        }
+    }
+    Start-Process -FilePath (Get-Process -Id $PID).Path -Verb RunAs -ArgumentList $relaunch
+    exit
+}
+
+# ---------------------------------------------------------------- constants
+$ServiceName      = 'FocusGuard'
+$GuardianName     = 'FocusGuardGuardian'
+$ServiceDisplay   = 'صَارِم — Sarim Focus Service'
+$GuardianDisplay  = 'صَارِم — Sarim Guardian'
+$ServiceDesc      = 'صَارِم (Sarim): enforces website, app and full-PC blocks and strict locks.'
+$GuardianDesc     = 'صَارِم (Sarim): restarts the Sarim Focus Service if it is stopped during a strict lock.'
+$ShortcutName     = 'صَارِم (Sarim).lnk'
+
+$RepoRoot   = Split-Path -Parent $PSScriptRoot
+$DataDir    = Join-Path $env:ProgramData 'FocusGuard'
+$StartMenu  = Join-Path $env:ProgramData 'Microsoft\Windows\Start Menu\Programs'
+$Stage      = Join-Path ([IO.Path]::GetTempPath()) ("SarimPublish-" + [Guid]::NewGuid().ToString('N'))
+
+# Well-known SIDs: names like "Administrators" are localized (e.g. on Arabic Windows), SIDs are not.
+$SidSystem = '*S-1-5-18'
+$SidAdmins = '*S-1-5-32-544'
+$SidUsers  = '*S-1-5-32-545'
+
+$Projects = @(
+    @{ Name = 'FocusGuard.Service';  Path = 'src\FocusGuard.Service\FocusGuard.Service.csproj' },
+    @{ Name = 'FocusGuard.Guardian'; Path = 'src\FocusGuard.Guardian\FocusGuard.Guardian.csproj' },
+    @{ Name = 'FocusGuard.UI';       Path = 'src\FocusGuard.UI\FocusGuard.UI.csproj' }
+)
+
+function Write-Step([string]$Text) { Write-Host "`n==> $Text" -ForegroundColor Cyan }
+
+function Invoke-Native([string]$File, [string[]]$Arguments) {
+    # Windows PowerShell 5.1 turns a native tool's stderr into terminating errors under 'Stop' when output is
+    # redirected; judge success by the exit code instead and show stderr as plain text.
+    $previous = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    try { & $File @Arguments 2>&1 | ForEach-Object { "$_" } | Out-Host }
+    finally { $ErrorActionPreference = $previous }
+    if ($LASTEXITCODE -ne 0) { throw "$File $($Arguments -join ' ') failed with exit code $LASTEXITCODE." }
+}
+
+function Get-ServiceOrNull([string]$Name) { Get-Service -Name $Name -ErrorAction SilentlyContinue }
+
+function Stop-SarimService([string]$Name) {
+    $svc = Get-ServiceOrNull $Name
+    if (-not $svc) { return }
+    # Disabled = controlled maintenance: neither watchdog restarts a disabled service.
+    Invoke-Native 'sc.exe' @('config', $Name, 'start=', 'disabled')
+    if ($svc.Status -ne 'Stopped') {
+        Write-Host "   stopping $Name..."
+        Stop-Service -Name $Name -Force -ErrorAction SilentlyContinue
+        try { $svc.WaitForStatus('Stopped', [TimeSpan]::FromSeconds(30)) }
+        catch {
+            $procId = (Get-CimInstance Win32_Service -Filter "Name='$Name'").ProcessId
+            if ($procId) { Write-Warning "$Name did not stop in 30 s; ending process $procId."; Stop-Process -Id $procId -Force }
+        }
+    }
+}
+
+function Register-SarimService([string]$Name, [string]$Exe, [string]$Display, [string]$Description) {
+    $binPath = "`"$Exe`""
+    if (Get-ServiceOrNull $Name) {
+        Invoke-Native 'sc.exe' @('config', $Name, 'binPath=', $binPath, 'start=', 'auto', 'obj=', 'LocalSystem')
+        Set-Service -Name $Name -DisplayName $Display -Description $Description
+    } else {
+        New-Service -Name $Name -BinaryPathName $binPath -DisplayName $Display -Description $Description -StartupType Automatic | Out-Null
+    }
+    # Restart after 1 s on each of the first three failures; reset the failure count after a day.
+    Invoke-Native 'sc.exe' @('failure', $Name, 'reset=', '86400', 'actions=', 'restart/1000/restart/1000/restart/1000')
+    # Also apply recovery when the service stops itself with a non-zero exit code (not only on crashes).
+    Invoke-Native 'sc.exe' @('failureflag', $Name, '1')
+}
+
+function Set-ProtectedAcl([string]$Path, [string[]]$Grants) {
+    # /inheritance:r drops inherited ACEs (C:\ProgramData lets every user create files); /grant:r replaces.
+    $icaclsArgs = @($Path, '/inheritance:r', '/grant:r') + $Grants + @('/Q')
+    Invoke-Native 'icacls.exe' $icaclsArgs
+    Invoke-Native 'icacls.exe' @($Path, '/setowner', $SidAdmins, '/Q')
+}
+
+# ---------------------------------------------------------------- 0. preflight
+Write-Host 'صَارِم (Sarim) installer' -ForegroundColor Green
+if (-not [Environment]::Is64BitOperatingSystem) { throw 'Sarim requires 64-bit Windows.' }
+$Executables = 'FocusGuard.Service.exe', 'FocusGuard.Guardian.exe', 'FocusGuard.UI.exe'
+$FromPackage = $PackageDir -and -not $PackageOnly
+if ($FromPackage) {
+    $PackageDir = (Resolve-Path $PackageDir).Path
+    foreach ($exe in $Executables) {
+        if (-not (Test-Path (Join-Path $PackageDir $exe))) { throw "$exe not found in $PackageDir. Build the package with -PackageOnly first." }
+    }
+} else {
+    if (-not (Get-Command dotnet -ErrorAction SilentlyContinue)) { throw 'The .NET 10 SDK (dotnet) is required to publish. Install it (or use -PackageDir with a pre-built package).' }
+    foreach ($p in $Projects) {
+        if (-not (Test-Path (Join-Path $RepoRoot $p.Path))) { throw "Project not found: $($p.Path). Run this script from the repository's scripts folder." }
+    }
+}
+
+<#
+    Publishes the three apps (self-contained, single-file, win-x64 Release) and assembles one flat folder:
+    the executables and their native DLLs, Extension\, and scripts\ (so the folder is a complete package).
+#>
+function New-SarimLayout([string]$Destination) {
+    foreach ($p in $Projects) {
+        $out = Join-Path $Stage $p.Name
+        Invoke-Native 'dotnet' @('publish', (Join-Path $RepoRoot $p.Path), '-c', 'Release', '-r', 'win-x64',
+            '--self-contained', 'true', '-p:PublishSingleFile=true', '-p:IncludeNativeLibrariesForSelfExtract=false',
+            '-p:DebugType=none', '-p:DebugSymbols=false', '-o', $out, '--nologo', '-v', 'minimal')
+        Get-ChildItem $out -Filter 'appsettings.Development.json' -Recurse | Remove-Item -Force
+    }
+
+    # All three apps share one folder; any file published by more than one must be byte-identical.
+    $byName = @{}
+    foreach ($p in $Projects) {
+        $root = Join-Path $Stage $p.Name
+        foreach ($f in Get-ChildItem $root -File -Recurse) {
+            $rel = $f.FullName.Substring($root.Length + 1)
+            $hash = (Get-FileHash $f.FullName -Algorithm SHA256).Hash
+            if ($byName.ContainsKey($rel) -and $byName[$rel] -ne $hash) {
+                throw "Publish conflict: '$rel' differs between apps. Align package versions before installing."
+            }
+            $byName[$rel] = $hash
+        }
+    }
+
+    if (Test-Path $Destination) { Remove-Item $Destination -Recurse -Force }
+    New-Item -ItemType Directory -Path $Destination | Out-Null
+    foreach ($p in $Projects) { Copy-Item -Path (Join-Path $Stage "$($p.Name)\*") -Destination $Destination -Recurse -Force }
+    Copy-Item -Path (Join-Path $RepoRoot 'src\FocusGuard.Extension') -Destination (Join-Path $Destination 'Extension') -Recurse -Force
+    New-Item -ItemType Directory -Path (Join-Path $Destination 'scripts') | Out-Null
+    Copy-Item -Path (Join-Path $PSScriptRoot 'install-service.ps1'), (Join-Path $PSScriptRoot 'uninstall-service.ps1') -Destination (Join-Path $Destination 'scripts')
+    $readme = Join-Path $RepoRoot 'README.md'
+    if (Test-Path $readme) { Copy-Item $readme $Destination }
+}
+
+if ($PackageOnly) {
+    if (-not $PackageDir) { $PackageDir = Join-Path $RepoRoot 'artifacts\Sarim-package' }
+    try {
+        Write-Step "Building the install package in $PackageDir"
+        New-SarimLayout $PackageDir
+        Write-Host "`nPackage ready: $PackageDir" -ForegroundColor Green
+        Write-Host "Install it (elevated) with: $PackageDir\scripts\install-service.ps1 -PackageDir $PackageDir"
+    } finally {
+        if (Test-Path $Stage) { Remove-Item $Stage -Recurse -Force -ErrorAction SilentlyContinue }
+    }
+    exit 0
+}
+
+$lockState = Join-Path $DataDir 'lock-state.json'
+if (Test-Path $lockState) {
+    try {
+        if ((Get-Content $lockState -Raw | ConvertFrom-Json).anyLockEnforcing) {
+            Write-Warning 'A lock is active. It continues as soon as the upgraded service starts; hosts entries stay in place meanwhile.'
+        }
+    } catch { }
+}
+
+try {
+    # ------------------------------------------------------------ 1. publish (or use the given package)
+    if ($FromPackage) {
+        Write-Step "Installing from package $PackageDir"
+        $Layout = $PackageDir
+    } else {
+        Write-Step 'Publishing self-contained win-x64 Release builds'
+        $Layout = Join-Path $Stage 'layout'
+        New-SarimLayout $Layout
+    }
+
+    # ------------------------------------------------------------ 2. stop existing install (upgrade)
+    Write-Step 'Stopping any existing Sarim services'
+    Stop-SarimService $GuardianName   # Guardian first, so it can't restart the service
+    Stop-SarimService $ServiceName
+    Get-Process -Name 'FocusGuard.UI' -ErrorAction SilentlyContinue |
+        Where-Object { $_.Path -and $_.Path.StartsWith($InstallDir, [StringComparison]::OrdinalIgnoreCase) } |
+        ForEach-Object { Write-Host "   closing Sarim app (PID $($_.Id))"; Stop-Process -Id $_.Id -Force }
+
+    # ------------------------------------------------------------ 3. install binaries + lock down Program Files
+    Write-Step "Installing to $InstallDir"
+    if (Test-Path $InstallDir) {
+        if ((Get-Item $InstallDir -Force).Attributes -band [IO.FileAttributes]::ReparsePoint) { throw "$InstallDir is a link; refusing to install into it." }
+        Get-ChildItem $InstallDir -Force | Remove-Item -Recurse -Force
+    } else {
+        New-Item -ItemType Directory -Path $InstallDir | Out-Null
+    }
+    Set-ProtectedAcl $InstallDir @("${SidSystem}:(OI)(CI)F", "${SidAdmins}:(OI)(CI)F", "${SidUsers}:(OI)(CI)RX")
+
+    Copy-Item -Path (Join-Path $Layout '*') -Destination $InstallDir -Recurse -Force
+    # Copied files inherit the folder ACL; reset anything that kept explicit entries.
+    Invoke-Native 'icacls.exe' @((Join-Path $InstallDir '*'), '/reset', '/T', '/C', '/Q')
+
+    foreach ($exe in $Executables) {
+        if (-not (Test-Path (Join-Path $InstallDir $exe))) { throw "$exe is missing from $InstallDir after copying." }
+    }
+
+    # ------------------------------------------------------------ 4. lock down ProgramData\FocusGuard
+    Write-Step "Securing $DataDir"
+    if ((Test-Path $DataDir) -and ((Get-Item $DataDir -Force).Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+        Write-Warning "$DataDir is a junction/symlink (possible redirection attack); replacing it with a real folder."
+        (Get-Item $DataDir -Force).Delete()
+    }
+    New-Item -ItemType Directory -Path $DataDir -Force | Out-Null
+    # SYSTEM + Administrators: Full control, inherited. Users: list/traverse THIS folder only (no OI/CI) - no
+    # create, write or delete anywhere. Deliberately no Deny ACEs: BUILTIN\Users also contains Administrators
+    # and SYSTEM, so "Deny Users write" would lock the service and administrators out too.
+    Set-ProtectedAcl $DataDir @("${SidSystem}:(OI)(CI)F", "${SidAdmins}:(OI)(CI)F", "${SidUsers}:(RX)")
+    if (Get-ChildItem $DataDir -Force) {
+        Invoke-Native 'icacls.exe' @((Join-Path $DataDir '*'), '/reset', '/T', '/C', '/Q')
+        Invoke-Native 'icacls.exe' @((Join-Path $DataDir '*'), '/setowner', $SidAdmins, '/T', '/C', '/Q')
+    }
+    $token = Join-Path $DataDir 'auth.token'
+    if (Test-Path $token) {
+        # Read (ReadData + attributes) so the desktop app can show the pairing key. No write/delete.
+        Invoke-Native 'icacls.exe' @($token, '/grant', "${SidUsers}:(R)", '/Q')
+    }
+
+    # ------------------------------------------------------------ 5. services
+    Write-Step 'Registering Windows services (LocalSystem, automatic, restart on failure)'
+    Register-SarimService $ServiceName  (Join-Path $InstallDir 'FocusGuard.Service.exe')  $ServiceDisplay  $ServiceDesc
+    Register-SarimService $GuardianName (Join-Path $InstallDir 'FocusGuard.Guardian.exe') $GuardianDisplay $GuardianDesc
+
+    # ------------------------------------------------------------ 6. Start Menu shortcut
+    Write-Step 'Creating the Start Menu shortcut'
+    $shell = New-Object -ComObject WScript.Shell
+    $lnk = $shell.CreateShortcut((Join-Path $StartMenu $ShortcutName))
+    $lnk.TargetPath = Join-Path $InstallDir 'FocusGuard.UI.exe'
+    $lnk.WorkingDirectory = $InstallDir
+    $lnk.IconLocation = "$(Join-Path $InstallDir 'FocusGuard.UI.exe'),0"
+    $lnk.Description = 'صَارِم (Sarim)'
+    $lnk.Save()
+    [void][Runtime.InteropServices.Marshal]::ReleaseComObject($shell)
+
+    # ------------------------------------------------------------ 7. start
+    if ($NoStart) {
+        Write-Step 'Skipping service start (-NoStart). Start later with: Start-Service FocusGuard, FocusGuardGuardian'
+    } else {
+        Write-Step 'Starting services'
+        Start-Service -Name $ServiceName
+        (Get-Service $ServiceName).WaitForStatus('Running', [TimeSpan]::FromSeconds(30))
+        Start-Service -Name $GuardianName
+        (Get-Service $GuardianName).WaitForStatus('Running', [TimeSpan]::FromSeconds(30))
+
+        # The service creates auth.token on first start and applies the same ACLs itself; confirm.
+        for ($i = 0; $i -lt 20 -and -not (Test-Path $token); $i++) { Start-Sleep -Milliseconds 500 }
+        if (Test-Path $token) { Invoke-Native 'icacls.exe' @($token, '/grant', "${SidUsers}:(R)", '/Q') }
+        else { Write-Warning 'auth.token was not created yet; check the Application event log for FocusGuard errors.' }
+
+        try {
+            Invoke-WebRequest -Uri 'http://127.0.0.1:41927/api/rules' -UseBasicParsing -TimeoutSec 5 | Out-Null
+            Write-Warning 'The extension API answered without a token - this should never happen.'
+        } catch {
+            $code = $null
+            if ($_.Exception.PSObject.Properties['Response'] -and $_.Exception.Response) { $code = [int]$_.Exception.Response.StatusCode }
+            if ($code -eq 401) { Write-Host '   extension API is listening on 127.0.0.1:41927 and requires the token (401 without it).' }
+            else { Write-Warning "Could not verify the extension API on 127.0.0.1:41927 ($($_.Exception.Message))." }
+        }
+    }
+
+    if (Test-Path (Join-Path $DataDir 'DEV_BYPASS.flag')) {
+        Write-Warning 'DEV_BYPASS.flag exists: ALL enforcement is disabled (developer kill switch). Delete it from an elevated prompt to arm Sarim.'
+    }
+
+    Write-Host "`nصَارِم (Sarim) is installed." -ForegroundColor Green
+    Write-Host "  App:        Start Menu > صَارِم (Sarim)  ($InstallDir\FocusGuard.UI.exe)"
+    Write-Host "  Extension:  load unpacked from $InstallDir\Extension (see README.md)"
+    Write-Host "  Data:       $DataDir"
+}
+catch {
+    Write-Host "`nInstall failed: $($_.Exception.Message)" -ForegroundColor Red
+    # Don't leave a previously working install disabled.
+    foreach ($name in $ServiceName, $GuardianName) {
+        if (Get-ServiceOrNull $name) { try { Invoke-Native 'sc.exe' @('config', $name, 'start=', 'auto') } catch { } }
+    }
+    throw
+}
+finally {
+    if (Test-Path $Stage) { Remove-Item $Stage -Recurse -Force -ErrorAction SilentlyContinue }
+}

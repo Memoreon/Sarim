@@ -25,6 +25,12 @@ public sealed partial class HostsFileManager(string hostsPath, ILogger<HostsFile
 
     public async Task<HostsUpdateResult> EnsureAsync(IReadOnlyCollection<string> domains, CancellationToken ct)
     {
+        if (FocusGuard.Core.IO.SafeFile.IsReparsePoint(hostsPath))
+        {
+            logger.LogError("{Path} is a symbolic link or junction; refusing to write through it.", hostsPath);
+            return HostsUpdateResult.Failed;
+        }
+
         try
         {
             var current = await RetryAsync(() => ReadAsync(ct), ct);

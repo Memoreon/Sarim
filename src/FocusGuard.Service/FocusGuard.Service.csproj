@@ -15,4 +15,10 @@
   <ItemGroup>
     <ProjectReference Include="..\FocusGuard.Core\FocusGuard.Core.csproj" />
   </ItemGroup>
+
+  <!-- dev-data/ is the dotnet run sandbox (DB, hosts copy, backups). The Web SDK would otherwise publish its *.json files. -->
+  <ItemGroup>
+    <Content Remove="dev-data\**" />
+    <None Remove="dev-data\**" />
+  </ItemGroup>
 </Project>

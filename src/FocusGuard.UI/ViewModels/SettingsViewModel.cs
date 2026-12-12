@@ -97,6 +97,13 @@ public sealed partial class SettingsViewModel : ObservableObject
     [ObservableProperty] public partial string DohNote { get; private set; } = "";
     [ObservableProperty] public partial bool IsConnected { get; private set; }
 
+    [ObservableProperty] public partial bool TaskManagerLock { get; set; }
+    [ObservableProperty] public partial bool CanChangeTaskManagerLock { get; private set; }
+    [ObservableProperty] public partial string TaskManagerNote { get; private set; } = "";
+
+    /// <summary>Last settings read from the service; saves send the whole record so one switch never resets another.</summary>
+    private ServiceSettings _serviceSettings = new();
+
     partial void OnLaunchAtSignInChanged(bool value)
     {
         try
@@ -117,11 +124,21 @@ public sealed partial class SettingsViewModel : ObservableObject
         _ = SaveDohAsync(value);
     }
 
-    private async Task SaveDohAsync(bool value)
+    private Task SaveDohAsync(bool value) =>
+        SaveServiceSettingsAsync(_serviceSettings with { DohEnforcementEnabled = value }, L.T(value ? "Set.DohOn" : "Set.DohOff"));
+
+    partial void OnTaskManagerLockChanged(bool value)
     {
-        var ok = await _app.Feedback.TryAsync(() => _app.Client.SaveSettingsAsync(new ServiceSettings { DohEnforcementEnabled = value }),
-            L.T(value ? "Set.DohOn" : "Set.DohOff"));
-        if (!ok) await LoadServiceSettingsAsync(); // put the switch back where the service has it
+        if (_loadingServiceSettings) return;
+        _ = SaveServiceSettingsAsync(_serviceSettings with { TaskManagerLockEnabled = value },
+            L.T(value ? "Set.TaskMgrOn" : "Set.TaskMgrOff"));
+    }
+
+    private async Task SaveServiceSettingsAsync(ServiceSettings next, string successMessage)
+    {
+        var ok = await _app.Feedback.TryAsync(() => _app.Client.SaveSettingsAsync(next), successMessage);
+        if (ok) _serviceSettings = next;
+        await LoadServiceSettingsAsync(); // show what the service actually has (puts a refused switch back)
     }
 
     public async Task LoadServiceSettingsAsync()
@@ -130,7 +147,9 @@ public sealed partial class SettingsViewModel : ObservableObject
         {
             var settings = await _app.Client.GetSettingsAsync();
             _loadingServiceSettings = true;
+            _serviceSettings = settings;
             DohEnforcement = settings.DohEnforcementEnabled;
+            TaskManagerLock = settings.TaskManagerLockEnabled;
         }
         catch (Exception ex) when (ex is ServiceUnavailableException or ServiceRequestException) { }
         finally
@@ -149,6 +168,13 @@ public sealed partial class SettingsViewModel : ObservableObject
         CanChangeDoh = IsConnected && (!DohEnforcement || status?.AnyLockEnforcing == false);
         DohNote = !IsConnected ? L.T("Set.DohNoteOffline")
             : status!.AnyLockEnforcing && DohEnforcement ? L.T("Set.DohNoteLocked")
+            : "";
+
+        // Task Manager lockdown is a strict measure: never applied in Debug builds or with DEV_BYPASS.flag.
+        CanChangeTaskManagerLock = IsConnected && (!TaskManagerLock || status?.AnyLockEnforcing == false);
+        TaskManagerNote = !IsConnected ? L.T("Set.DohNoteOffline")
+            : status!.AnyLockEnforcing && TaskManagerLock ? L.T("Set.TaskMgrNoteLocked")
+            : TaskManagerLock && !status.StrictEnforcementAllowed ? L.T("Set.TaskMgrNoteDev")
             : "";
 
         SyncBrowsers(status);

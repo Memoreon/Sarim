@@ -98,6 +98,7 @@ public static class ServiceErrors
         ["Only random-text locks can be unlocked early."] = "Err.RandomOnly",
         ["This lock is currently enforcing and cannot be removed."] = "Err.LockEnforcing",
         ["DNS-over-HTTPS enforcement can't be turned off while a lock is active."] = "Err.DohLocked",
+        ["Task Manager lockdown can't be turned off while a lock is active."] = "Err.TaskMgrLocked",
         ["This blocklist is protected by an active lock."] = "Err.LockedBody",
     };
 

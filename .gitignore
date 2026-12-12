@@ -493,3 +493,8 @@ dev-data/
 
 # Extension signing key (keeps the extension ID stable) — never commit
 .keys/
+
+# Phase 4: local Windows Sandbox configs (contain machine-specific HostFolder paths).
+# Install packages from scripts/install-service.ps1 -PackageOnly go to artifacts/ (ignored above);
+# its publish staging goes to %TEMP%\SarimPublish-* and is deleted automatically.
+*.wsb

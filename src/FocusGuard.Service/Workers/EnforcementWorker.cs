@@ -1,5 +1,7 @@
 using FocusGuard.Core.Data;
 using FocusGuard.Core.Enforcement;
+using FocusGuard.Core.Ipc;
+using FocusGuard.Core.Locking;
 using FocusGuard.Core.Models;
 using FocusGuard.Core.Time;
 using FocusGuard.Service.Enforcement;
@@ -8,18 +10,30 @@ using FocusGuard.Service.Infrastructure;
 namespace FocusGuard.Service.Workers;
 
 /// <summary>
-/// Every second: re-evaluate locks/schedules. When the blocked domain set changes — and every 3 seconds
-/// regardless — verify the hosts file and DoH policies, repairing and logging any tampering.
-/// On shutdown, blocks are cleaned up only if no lock is enforcing (otherwise they stay: fail closed).
+/// Every second: re-evaluate locks/schedules. When the enforced state changes — and every 3 seconds regardless —
+/// verify the hosts file, DoH policies and (strict locks only) the Task Manager policy, repairing and logging any
+/// tampering.
+/// <para>Cleanup guarantees:</para>
+/// <list type="bullet">
+/// <item>Lock expires → the next tick restores DoH values and removes DisableTaskMgr.</item>
+/// <item>Startup with no enforcing lock (e.g. after a crash) → the first tick does the same, from the backup files.</item>
+/// <item>Clean stop → DisableTaskMgr is always removed. Hosts entries and DoH policy are removed only if no lock is
+/// enforcing; otherwise they stay (fail closed), because stopping the service must not lift a web block.</item>
+/// </list>
+/// A locked database (antivirus, backup) never stops enforcement: the last good snapshot and settings are reused.
 /// </summary>
 public sealed class EnforcementWorker(EnforcementEngine engine, HostsFileManager hosts, DohPolicyManager doh,
-    SettingsRepository settings, ISystemEnvironmentGuard guard, LogRepository logs, ISystemClock clock, ILogger<EnforcementWorker> logger) : BackgroundService
+    TaskManagerPolicyManager taskManager, LockStateMarker lockState, SettingsRepository settings, ISystemEnvironmentGuard guard,
+    LogRepository logs, ISystemClock clock, ILogger<EnforcementWorker> logger) : BackgroundService
 {
     private const long IntegrityIntervalMs = 3_000;
 
+    private readonly HashSet<string> _failingAreas = [];
     private IReadOnlyList<string>? _appliedDomains;
+    private bool? _lastWebBlock;
+    private bool? _lastTaskManagerWanted;
     private long _lastIntegrityCheck = long.MinValue;
-    private bool _registryErrorLogged;
+    private ServiceSettings _settings = new();
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -46,6 +60,8 @@ public sealed class EnforcementWorker(EnforcementEngine engine, HostsFileManager
     {
         await base.StopAsync(cancellationToken);
 
+        TryRegistry("taskmgr", () => taskManager.Restore());
+
         if (engine.Current.AnyLockEnforcing && guard.IsBasicEnforcementAllowed())
         {
             logger.LogWarning("Service stopping while a lock is enforcing; leaving hosts and DoH policies in place.");
@@ -53,21 +69,27 @@ public sealed class EnforcementWorker(EnforcementEngine engine, HostsFileManager
         }
 
         await hosts.EnsureAsync([], CancellationToken.None);
-        TryRegistry(doh.Restore);
+        TryRegistry("doh", doh.Restore);
     }
 
     private async Task TickAsync(CancellationToken ct)
     {
-        var snapshot = await engine.RefreshAsync(ct);
+        var snapshot = await RefreshSnapshotAsync(ct);
+        UpdateLockStateMarker(snapshot);
+
         var basicAllowed = guard.IsBasicEnforcementAllowed();
         IReadOnlyList<string> domains = basicAllowed ? snapshot.Rules.Domains : [];
+        var webBlockActive = basicAllowed && snapshot.Rules.WebBlockActive;
 
         var domainsChanged = _appliedDomains is null || !_appliedDomains.SequenceEqual(domains);
+        var stateChanged = domainsChanged || _lastWebBlock != webBlockActive
+                           || _lastTaskManagerWanted != WantsTaskManagerLock(snapshot, _settings);
         var integrityDue = clock.UptimeMs - _lastIntegrityCheck >= IntegrityIntervalMs;
-        if (!domainsChanged && !integrityDue)
+        if (!stateChanged && !integrityDue)
             return;
 
         _lastIntegrityCheck = clock.UptimeMs;
+        await RefreshSettingsAsync(ct);
 
         var result = await hosts.EnsureAsync(domains, ct);
         if (result == HostsUpdateResult.Updated && !domainsChanged && domains.Count > 0)
@@ -75,40 +97,132 @@ public sealed class EnforcementWorker(EnforcementEngine engine, HostsFileManager
         if (result != HostsUpdateResult.Failed)
             _appliedDomains = domains;
 
-        var webBlockActive = basicAllowed && snapshot.Rules.WebBlockActive;
-        if (webBlockActive && (await settings.GetAsync(ct)).DohEnforcementEnabled)
+        _lastWebBlock = webBlockActive;
+        await EnforceDohAsync(webBlockActive && _settings.DohEnforcementEnabled, ct);
+
+        var taskManagerWanted = WantsTaskManagerLock(snapshot, _settings);
+        _lastTaskManagerWanted = taskManagerWanted;
+        await EnforceTaskManagerAsync(taskManagerWanted, ct);
+    }
+
+    /// <summary>Strict lock session only: strict enforcement allowed (Release, no DEV_BYPASS.flag), a lock enforcing, setting on.</summary>
+    private bool WantsTaskManagerLock(EnforcementSnapshot snapshot, ServiceSettings current) =>
+        current.TaskManagerLockEnabled && snapshot.AnyLockEnforcing && guard.IsStrictEnforcementAllowed();
+
+    private async Task EnforceDohAsync(bool wanted, CancellationToken ct)
+    {
+        if (wanted)
         {
             var wasApplied = doh.IsApplied;
             var repaired = false;
-            TryRegistry(() => repaired = doh.Apply());
+            TryRegistry("doh", () => repaired = doh.Apply());
             if (wasApplied && repaired)
                 await LogTamperAsync("doh", "Browser DNS-over-HTTPS policy was changed; restored.", ct);
         }
         else if (doh.IsApplied)
         {
-            TryRegistry(doh.Restore);
+            TryRegistry("doh", doh.Restore);
         }
     }
 
-    private void TryRegistry(Action action)
+    private async Task EnforceTaskManagerAsync(bool wanted, CancellationToken ct)
+    {
+        if (wanted)
+        {
+            var wasApplied = taskManager.HasPendingRestore;
+            var changed = false;
+            TryRegistry("taskmgr", () => changed = taskManager.Apply());
+            if (changed && !wasApplied)
+                logger.LogInformation("Task Manager disabled for signed-in users while the lock is enforcing.");
+            else if (changed)
+                await LogTamperAsync("taskmgr", "Task Manager policy was missing for a signed-in user; re-applied.", ct);
+        }
+        else if (taskManager.HasPendingRestore)
+        {
+            var pending = 0;
+            TryRegistry("taskmgr", () => pending = taskManager.Restore());
+            if (pending > 0)
+                logger.LogInformation("{Count} signed-out user(s) still have Task Manager disabled; it is restored when they sign in.", pending);
+        }
+    }
+
+    private async Task<EnforcementSnapshot> RefreshSnapshotAsync(CancellationToken ct)
+    {
+        try
+        {
+            var snapshot = await engine.RefreshAsync(ct);
+            Recovered("database");
+            return snapshot;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            Failed("database", ex, "Could not read the database; enforcing the last known state.");
+            return engine.Current;
+        }
+    }
+
+    private async Task RefreshSettingsAsync(CancellationToken ct)
+    {
+        try
+        {
+            _settings = await settings.GetAsync(ct);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            Failed("settings", ex, "Could not read service settings; using the last known values.");
+        }
+    }
+
+    private void UpdateLockStateMarker(EnforcementSnapshot snapshot)
+    {
+        try
+        {
+            lockState.Update(snapshot.Locks.Select(LockSummary.From).ToList(), clock.UtcNow);
+            Recovered("lockstate");
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Failed("lockstate", ex, "Could not write lock-state.json.");
+        }
+    }
+
+    private void TryRegistry(string area, Action action)
     {
         try
         {
             action();
-            _registryErrorLogged = false;
+            Recovered(area);
         }
-        catch (Exception ex) when (ex is UnauthorizedAccessException or System.Security.SecurityException or IOException)
+        catch (Exception ex) when (ex is UnauthorizedAccessException or System.Security.SecurityException or IOException or AggregateException)
         {
-            if (_registryErrorLogged) return;
-            _registryErrorLogged = true;
-            logger.LogError(ex, "Could not update browser DoH policies (requires LocalSystem/Administrator).");
+            Failed(area, ex, $"Could not update the {area} registry policy (requires LocalSystem/Administrator).");
         }
     }
 
-    private Task LogTamperAsync(string category, string detail, CancellationToken ct)
+    /// <summary>Logs a failing area once until it recovers, so a persistent lock on a file doesn't flood the log.</summary>
+    private void Failed(string area, Exception ex, string message)
+    {
+        if (_failingAreas.Add(area))
+            logger.LogError(ex, "{Message}", message);
+    }
+
+    private void Recovered(string area)
+    {
+        if (_failingAreas.Remove(area))
+            logger.LogInformation("{Area} recovered.", area);
+    }
+
+    private async Task LogTamperAsync(string category, string detail, CancellationToken ct)
     {
         logger.LogWarning("{Detail}", detail);
-        return logs.AddAsync(new LogEntry { Kind = LogKind.Tamper, Category = category, Detail = detail, TimestampUtc = clock.UtcNow }, ct);
+        try
+        {
+            await logs.AddAsync(new LogEntry { Kind = LogKind.Tamper, Category = category, Detail = detail, TimestampUtc = clock.UtcNow }, ct);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            Failed("logs", ex, "Could not write to the activity log.");
+        }
     }
 
     private static async Task<bool> WaitQuietly(PeriodicTimer timer, CancellationToken ct)

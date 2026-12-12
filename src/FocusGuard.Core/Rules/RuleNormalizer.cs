@@ -15,12 +15,16 @@ public static partial class RuleNormalizer
         var trimmed = value.Trim();
         if (trimmed.Length == 0)
             throw new ArgumentException("Rule value cannot be blank.", nameof(value));
+        if (InputLimits.HasControlCharacters(trimmed))
+            throw new ArgumentException("Rule value contains invalid characters.", nameof(value));
+        if (trimmed.Length > InputLimits.MaxRuleValueLength)
+            throw new ArgumentException($"Rule value cannot be longer than {InputLimits.MaxRuleValueLength} characters.", nameof(value));
 
         return type switch
         {
             RuleType.Domain => NormalizeDomain(trimmed),
             RuleType.UrlPattern => NormalizeUrlPattern(trimmed),
-            RuleType.UrlKeyword or RuleType.TitleKeyword => trimmed.ToLowerInvariant(),
+            RuleType.UrlKeyword or RuleType.TitleKeyword => NormalizeKeyword(trimmed),
             RuleType.ExecutableName => NormalizeExecutableName(trimmed),
             RuleType.ExecutablePath => NormalizeExecutablePath(trimmed),
             _ => throw new ArgumentOutOfRangeException(nameof(type), type, "Unknown rule type."),
@@ -47,10 +51,17 @@ public static partial class RuleNormalizer
             throw new ArgumentException($"'{input}' is not a valid domain.", nameof(input));
         }
 
-        if (!host.Contains('.') || !DomainRegex().IsMatch(host))
+        if (host.Length > InputLimits.MaxDomainLength || !host.Contains('.') || !DomainRegex().IsMatch(host))
             throw new ArgumentException($"'{input}' is not a valid domain.", nameof(input));
 
         return host;
+    }
+
+    private static string NormalizeKeyword(string input)
+    {
+        if (input.Length > InputLimits.MaxKeywordLength)
+            throw new ArgumentException($"Keywords cannot be longer than {InputLimits.MaxKeywordLength} characters.", nameof(input));
+        return input.ToLowerInvariant();
     }
 
     private static string NormalizeUrlPattern(string input) =>
@@ -58,18 +69,55 @@ public static partial class RuleNormalizer
 
     private static string NormalizeExecutableName(string input)
     {
-        var name = Path.GetFileName(input).ToLowerInvariant();
-        if (name.Length == 0)
+        var name = Path.GetFileName(input.Replace('/', '\\')).ToLowerInvariant();
+        if (!IsValidFileName(name))
             throw new ArgumentException($"'{input}' is not a valid executable name.", nameof(input));
         return Path.HasExtension(name) ? name : name + ".exe";
     }
 
+    /// <summary>
+    /// Full DOS or UNC path, compared against QueryFullProcessImageName output. Device-namespace forms
+    /// (\\?\, \\.\, GLOBALROOT) are refused: they never match a process image and can smuggle odd paths.
+    /// ".." segments are collapsed so a path can't pretend to be somewhere it isn't.
+    /// </summary>
     private static string NormalizeExecutablePath(string input)
     {
-        if (!Path.IsPathFullyQualified(input))
+        var path = input.Replace('/', '\\');
+        if (path.StartsWith(@"\\?\", StringComparison.Ordinal) || path.StartsWith(@"\\.\", StringComparison.Ordinal) ||
+            path.StartsWith(@"\??\", StringComparison.Ordinal))
+            throw new ArgumentException($"'{input}' must be a normal path such as C:\\Games\\game.exe.", nameof(input));
+        if (!Path.IsPathFullyQualified(path) || path.IndexOfAny(Path.GetInvalidPathChars()) >= 0)
             throw new ArgumentException($"'{input}' must be a full path such as C:\\Games\\game.exe.", nameof(input));
-        return Path.GetFullPath(input).ToLowerInvariant();
+
+        string full;
+        try
+        {
+            full = Path.GetFullPath(path);
+        }
+        catch (Exception ex) when (ex is NotSupportedException or PathTooLongException)
+        {
+            throw new ArgumentException($"'{input}' is not a valid path.", nameof(input), ex);
+        }
+
+        // Drive-relative colons ("C:\\a:b.exe" = alternate data stream) are not executable images.
+        if (full.IndexOf(':', 2) >= 0 || !IsValidFileName(Path.GetFileName(full)))
+            throw new ArgumentException($"'{input}' must end with a file name such as game.exe.", nameof(input));
+
+        return full.ToLowerInvariant();
     }
+
+    private static readonly HashSet<string> ReservedDeviceNames = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "con", "prn", "aux", "nul",
+        "com1", "com2", "com3", "com4", "com5", "com6", "com7", "com8", "com9",
+        "lpt1", "lpt2", "lpt3", "lpt4", "lpt5", "lpt6", "lpt7", "lpt8", "lpt9",
+    };
+
+    private static bool IsValidFileName(string name) =>
+        name.Length is > 0 and <= 255
+        && name.Trim('.').Length > 0
+        && name.IndexOfAny(Path.GetInvalidFileNameChars()) < 0
+        && !ReservedDeviceNames.Contains(Path.GetFileNameWithoutExtension(name));
 
     private static string StripScheme(string s)
     {

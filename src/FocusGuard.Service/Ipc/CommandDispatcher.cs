@@ -266,19 +266,24 @@ public sealed class CommandDispatcher(BlockListRepository blockLists, ScheduleRe
     private async Task<IpcResponse> SaveSettingsAsync(Guid id, ServiceSettings next, CancellationToken ct)
     {
         var current = await settings.GetAsync(ct);
-        var loosens = current.DohEnforcementEnabled && !next.DohEnforcementEnabled;
-        if (loosens && (await engine.RefreshAsync(ct)).AnyLockEnforcing)
-            return IpcResponse.Fail(id, IpcErrorCodes.LockActive, "DNS-over-HTTPS enforcement can't be turned off while a lock is active.");
+        if (current.IsLoosenedBy(next) && (await engine.RefreshAsync(ct)).AnyLockEnforcing)
+        {
+            var message = current.DohEnforcementEnabled && !next.DohEnforcementEnabled
+                ? "DNS-over-HTTPS enforcement can't be turned off while a lock is active."
+                : "Task Manager lockdown can't be turned off while a lock is active.";
+            return IpcResponse.Fail(id, IpcErrorCodes.LockActive, message);
+        }
 
         await settings.SaveAsync(next, ct);
-        if (current != next)
-            await logs.AddAsync(new LogEntry
-            {
-                Kind = LogKind.System, Category = "settings", TimestampUtc = clock.UtcNow,
-                Detail = $"DNS-over-HTTPS enforcement {(next.DohEnforcementEnabled ? "enabled" : "disabled")}.",
-            }, ct);
+        if (current.DohEnforcementEnabled != next.DohEnforcementEnabled)
+            await LogSettingAsync($"DNS-over-HTTPS enforcement {(next.DohEnforcementEnabled ? "enabled" : "disabled")}.", ct);
+        if (current.TaskManagerLockEnabled != next.TaskManagerLockEnabled)
+            await LogSettingAsync($"Task Manager lockdown {(next.TaskManagerLockEnabled ? "enabled" : "disabled")}.", ct);
         return IpcResponse.Ok(id);
     }
+
+    private Task LogSettingAsync(string detail, CancellationToken ct) =>
+        logs.AddAsync(new LogEntry { Kind = LogKind.System, Category = "settings", TimestampUtc = clock.UtcNow, Detail = detail }, ct);
 
     private async Task<IpcResponse?> RequireEditableAsync(Guid id, long blockListId, CancellationToken ct)
     {

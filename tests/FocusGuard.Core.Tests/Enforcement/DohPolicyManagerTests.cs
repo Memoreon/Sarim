@@ -98,4 +98,18 @@ public sealed class DohPolicyManagerTests : IDisposable
 
         Assert.Equal("off", _registry.GetValue(Chrome, "DnsOverHttpsMode"));
     }
+
+    [Fact]
+    public void Corrupt_backup_removes_the_enforced_values_instead_of_throwing()
+    {
+        var manager = NewManager();
+        manager.Apply();
+        File.WriteAllText(BackupPath, "{broken");
+
+        manager.Restore();
+
+        Assert.Null(_registry.GetValue(Chrome, "DnsOverHttpsMode"));
+        Assert.Null(_registry.GetValue(Chrome, "BuiltInDnsClientEnabled"));
+        Assert.False(manager.IsApplied);
+    }
 }

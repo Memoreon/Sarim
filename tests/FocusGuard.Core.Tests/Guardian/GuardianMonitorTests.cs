@@ -1,4 +1,5 @@
 using FocusGuard.Core.Tests.TestDoubles;
+using FocusGuard.Core.Watchdog;
 using FocusGuard.Guardian;
 using Microsoft.Extensions.Logging.Abstractions;
 
@@ -56,13 +57,32 @@ public class GuardianMonitorTests
         Assert.Equal(GuardianAction.RestartFailed, NewMonitor().Check());
     }
 
+    [Fact]
+    public void Disabled_service_means_controlled_maintenance_and_is_not_respawned()
+    {
+        _service.State = ServiceState.Disabled;
+
+        Assert.Equal(GuardianAction.None, NewMonitor().Check());
+        Assert.Equal(0, _service.StartCalls);
+    }
+
+    [Fact]
+    public void Service_query_failure_is_survived()
+    {
+        _service.FailQuery = true;
+
+        Assert.Equal(GuardianAction.None, NewMonitor().Check());
+    }
+
     private sealed class FakeServiceControl : IServiceControl
     {
         public ServiceState State { get; set; } = ServiceState.Running;
         public bool FailStart { get; set; }
         public int StartCalls { get; private set; }
 
-        public ServiceState GetState() => State;
+        public bool FailQuery { get; set; }
+
+        public ServiceState GetState() => FailQuery ? throw new System.ComponentModel.Win32Exception(5) : State;
 
         public void Start()
         {

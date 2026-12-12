@@ -9,7 +9,9 @@ namespace FocusGuard.Service.Ipc;
 /// <summary>
 /// Named-pipe server for FocusGuard.UI. Several listener loops each own one pipe instance; every
 /// connection carries length-prefixed JSON requests (see <see cref="PipeFraming"/>).
-/// The pipe ACL denies network access; command-level lock checks happen in the handler.
+/// The pipe ACL lets Authenticated Users read/write (connect) but not create instances, denies network access and
+/// gives full control only to SYSTEM, Administrators and the creating identity. Lock state is enforced per command
+/// in <see cref="CommandDispatcher"/>, never by the ACL, so no client can cancel, shorten or bypass a strict lock.
 /// </summary>
 public sealed class PipeServer(string pipeName, IIpcRequestHandler handler, ILogger<PipeServer> logger) : BackgroundService
 {
@@ -28,7 +30,7 @@ public sealed class PipeServer(string pipeName, IIpcRequestHandler handler, ILog
             {
                 server = CreateServerStream();
             }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            catch (Exception ex)
             {
                 logger.LogError(ex, "Could not create pipe instance {Pipe}; retrying.", pipeName);
                 await DelayQuietly(TimeSpan.FromSeconds(1), ct);
@@ -49,6 +51,12 @@ public sealed class PipeServer(string pipeName, IIpcRequestHandler handler, ILog
                 catch (Exception ex) when (ex is IOException or InvalidDataException or JsonException or OperationCanceledException)
                 {
                     logger.LogDebug(ex, "Pipe client dropped.");
+                }
+                catch (Exception ex)
+                {
+                    // Never let one bad client end a listener loop: a faulted BackgroundService stops the whole host.
+                    logger.LogError(ex, "Unexpected error while serving a pipe client; listener continues.");
+                    await DelayQuietly(TimeSpan.FromMilliseconds(200), ct);
                 }
             }
         }

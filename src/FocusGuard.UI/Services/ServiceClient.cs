@@ -18,8 +18,17 @@ public sealed class ServiceRequestException(string code, string message) : Excep
 /// <summary>Typed wrapper over <see cref="FocusGuardPipeClient"/>: one pipe connection per call.</summary>
 public sealed class ServiceClient(FocusGuardPipeClient pipe)
 {
+    /// <summary>
+    /// Release builds only talk to a pipe owned by LocalSystem/Administrators (the installed service), so a program
+    /// squatting the pipe name while the service is down can't impersonate it. Debug builds also accept the
+    /// developer's own <c>dotnet run</c> service.
+    /// </summary>
     public static ServiceClient CreateDefault(TimeSpan connectTimeout) =>
+#if DEBUG
         new(new FocusGuardPipeClient(FocusGuardConstants.PipeName, connectTimeout));
+#else
+        new(FocusGuardPipeClient.ForInstalledService(connectTimeout));
+#endif
 
     public Task<ServiceStatus> GetStatusAsync(CancellationToken ct = default) => Call<ServiceStatus>(IpcCommands.GetStatus, null, ct);
 

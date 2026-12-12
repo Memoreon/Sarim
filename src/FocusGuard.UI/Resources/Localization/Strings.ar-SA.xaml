@@ -364,6 +364,13 @@
     <sys:String x:Key="Set.DohNoteLocked">يوجد قفل نشط، لذا يبقى هذا الإعداد مُفعّلًا حتى ينتهي.</sys:String>
     <sys:String x:Key="Set.DohOn">سيُوقَف DNS الآمن أثناء الحجب</sys:String>
     <sys:String x:Key="Set.DohOff">ستحتفظ المتصفحات بإعداد DNS الآمن الخاص بها</sys:String>
+    <sys:String x:Key="Set.TaskMgrTitle">تعطيل مدير المهام أثناء الأقفال الصارمة</sys:String>
+    <sys:String x:Key="Set.TaskMgrBody">يمنع إنهاء صَارِم أو المتصفحات من مدير المهام ما دام قفل صارم نشطًا. يعود مدير المهام تلقائيًا عند انتهاء القفل أو إيقاف الخدمة.</sys:String>
+    <sys:String x:Key="Set.TaskMgrA11y">تعطيل مدير المهام أثناء الأقفال الصارمة</sys:String>
+    <sys:String x:Key="Set.TaskMgrNoteLocked">يوجد قفل نشط، لذا يبقى هذا الإعداد مُفعّلًا حتى ينتهي.</sys:String>
+    <sys:String x:Key="Set.TaskMgrNoteDev">وضع المطوّر نشط (نسخة Debug أو ملف DEV_BYPASS.flag)، لذا لن يُعطَّل مدير المهام.</sys:String>
+    <sys:String x:Key="Set.TaskMgrOn">سيُعطَّل مدير المهام أثناء الأقفال الصارمة</sys:String>
+    <sys:String x:Key="Set.TaskMgrOff">سيبقى مدير المهام متاحًا أثناء الأقفال</sys:String>
     <sys:String x:Key="Set.StartupError">تعذّر تغيير إعداد بدء التشغيل</sys:String>
     <sys:String x:Key="Set.StartupErrorBody">رفض Windows تحديث إعداد التشغيل عند تسجيل الدخول.</sys:String>
     <sys:String x:Key="Set.Extension">إضافة المتصفح</sys:String>
@@ -439,5 +446,6 @@
     <sys:String x:Key="Err.Internal">واجهت الخدمة مشكلة. حاول مرة أخرى.</sys:String>
     <sys:String x:Key="Err.LockEnforcing">هذا القفل مُطبَّق الآن ولا يمكن إزالته.</sys:String>
     <sys:String x:Key="Err.DohLocked">لا يمكن إيقاف حماية DNS الآمن أثناء وجود قفل نشط.</sys:String>
+    <sys:String x:Key="Err.TaskMgrLocked">لا يمكن إيقاف تعطيل مدير المهام أثناء وجود قفل نشط.</sys:String>
     <sys:String x:Key="Err.RandomOnly">أقفال النص العشوائي وحدها يمكن إنهاؤها مبكرًا.</sys:String>
 </ResourceDictionary>

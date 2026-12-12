@@ -1,0 +1,318 @@
+﻿#Requires -Version 5.1
+<#
+.SYNOPSIS
+    Uninstalls صَارِم (Sarim): services, binaries, Start Menu shortcut and every system policy it set.
+
+.DESCRIPTION
+    1. Refuses to run while a strict lock is enforcing (asks the running service over FocusGuard_IPC_Pipe, or reads
+       %ProgramData%\FocusGuard\lock-state.json when the service is stopped). -Force overrides this for development
+       or recovery: it first creates DEV_BYPASS.flag so the service itself lifts every block before it is stopped.
+    2. Disables both services (the watchdogs never restart a Disabled service), stops FocusGuard.Guardian FIRST so it
+       can't respawn the service, then stops and deletes FocusGuard.Service.
+    3. Restores registry policies from the service's own backups: DisableTaskMgr in every user hive under
+       HKEY_USERS (loading signed-out users' NTUSER.DAT when needed) and the Chrome/Edge/Brave DoH policies under
+       HKLM; removes the extension token policy; strips the FocusGuard block from the hosts file.
+    4. Removes C:\Program Files\Sarim and the Start Menu shortcut, then asks whether to keep or delete
+       C:\ProgramData\FocusGuard (its ACLs are reset before deleting).
+
+.PARAMETER Force
+    Uninstall even while a lock is active (development / recovery).
+
+.PARAMETER Data
+    Ask (default), Keep or Delete C:\ProgramData\FocusGuard without prompting.
+
+.EXAMPLE
+    powershell -ExecutionPolicy Bypass -File .\scripts\uninstall-service.ps1
+#>
+[CmdletBinding()]
+param(
+    [switch]$Force,
+    [ValidateSet('Ask', 'Keep', 'Delete')][string]$Data = 'Ask',
+    [string]$InstallDir = (Join-Path $env:ProgramFiles 'Sarim')
+)
+
+$ErrorActionPreference = 'Stop'
+Set-StrictMode -Version Latest
+
+# ---------------------------------------------------------------- self-elevation
+$principal = New-Object Security.Principal.WindowsPrincipal([Security.Principal.WindowsIdentity]::GetCurrent())
+if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
+    Write-Host 'Administrator rights are required; asking Windows to elevate...' -ForegroundColor Yellow
+    $relaunch = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-NoExit', '-File', "`"$PSCommandPath`"")
+    foreach ($p in $PSBoundParameters.GetEnumerator()) {
+        if ($p.Value -is [System.Management.Automation.SwitchParameter]) {
+            if ($p.Value.IsPresent) { $relaunch += "-$($p.Key)" }
+        } else {
+            $relaunch += "-$($p.Key)"; $relaunch += "`"$($p.Value)`""
+        }
+    }
+    Start-Process -FilePath (Get-Process -Id $PID).Path -Verb RunAs -ArgumentList $relaunch
+    exit
+}
+
+# ---------------------------------------------------------------- constants
+$ServiceName  = 'FocusGuard'
+$GuardianName = 'FocusGuardGuardian'
+$PipeName     = 'FocusGuard_IPC_Pipe'
+$ExtensionId  = 'nchhojnakfljknoeapdbdifkhlfbekee'
+$DataDir      = Join-Path $env:ProgramData 'FocusGuard'
+$DevBypass    = Join-Path $DataDir 'DEV_BYPASS.flag'
+$Shortcut     = Join-Path $env:ProgramData 'Microsoft\Windows\Start Menu\Programs\صَارِم (Sarim).lnk'
+$HostsPath    = Join-Path $env:SystemRoot 'System32\drivers\etc\hosts'
+$BrowserPolicyKeys = @('SOFTWARE\Policies\Google\Chrome', 'SOFTWARE\Policies\Microsoft\Edge', 'SOFTWARE\Policies\BraveSoftware\Brave')
+$TaskMgrSubKey = 'Software\Microsoft\Windows\CurrentVersion\Policies\System'
+
+function Write-Step([string]$Text) { Write-Host "`n==> $Text" -ForegroundColor Cyan }
+
+# Runs a native tool and returns its exit code. Output is shown as plain text (never as PowerShell errors, which
+# Windows PowerShell 5.1 would raise under 'Stop' when the script's output is redirected).
+function Invoke-Native([string]$File, [string[]]$Arguments, [switch]$Quiet) {
+    $previous = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    try {
+        $output = & $File @Arguments 2>&1 | ForEach-Object { "$_" }
+        if (-not $Quiet) { $output | Out-Host }
+    } finally { $ErrorActionPreference = $previous }
+    return $LASTEXITCODE
+}
+function Get-ServiceOrNull([string]$Name) { Get-Service -Name $Name -ErrorAction SilentlyContinue }
+
+# ---------------------------------------------------------------- lock detection
+function Get-LockStateFromService {
+    # Same framing as FocusGuard.Core.Ipc.PipeFraming: 4-byte little-endian length + UTF-8 JSON.
+    $pipe = New-Object System.IO.Pipes.NamedPipeClientStream('.', $PipeName, [System.IO.Pipes.PipeDirection]::InOut)
+    try {
+        $pipe.Connect(2000)
+        $body = [Text.Encoding]::UTF8.GetBytes((@{ command = 'status.get'; requestId = [Guid]::NewGuid().ToString() } | ConvertTo-Json -Compress))
+        $pipe.Write([BitConverter]::GetBytes([int]$body.Length), 0, 4)
+        $pipe.Write($body, 0, $body.Length)
+        $pipe.Flush()
+
+        $header = New-Object byte[] 4
+        $read = 0
+        while ($read -lt 4) { $n = $pipe.Read($header, $read, 4 - $read); if ($n -le 0) { throw 'pipe closed' }; $read += $n }
+        $length = [BitConverter]::ToInt32($header, 0)
+        if ($length -le 0 -or $length -gt 1MB) { throw "bad reply length $length" }
+        $payload = New-Object byte[] $length
+        $read = 0
+        while ($read -lt $length) { $n = $pipe.Read($payload, $read, $length - $read); if ($n -le 0) { throw 'pipe closed' }; $read += $n }
+
+        $reply = [Text.Encoding]::UTF8.GetString($payload) | ConvertFrom-Json
+        if (-not $reply.success) { throw "service error: $($reply.error)" }
+        return [pscustomobject]@{ Source = 'service'; Locked = [bool]$reply.payload.anyLockEnforcing; Detail = "$(@($reply.payload.locks | Where-Object { $_.isEnforcing }).Count) enforcing lock(s)" }
+    } finally {
+        $pipe.Dispose()
+    }
+}
+
+function Get-LockStateFromMarker {
+    $marker = Join-Path $DataDir 'lock-state.json'
+    if (-not (Test-Path $marker)) { return [pscustomobject]@{ Source = 'none'; Locked = $false; Detail = 'no lock-state.json' } }
+    $state = Get-Content $marker -Raw | ConvertFrom-Json
+    if (-not $state.anyLockEnforcing) { return [pscustomobject]@{ Source = 'lock-state.json'; Locked = $false; Detail = 'no enforcing lock' } }
+    if ($state.untilRestart) { return [pscustomobject]@{ Source = 'lock-state.json'; Locked = $true; Detail = 'open-ended lock (restart/schedule/random text)' } }
+    # PowerShell 7 turns ISO strings into DateTime; Windows PowerShell 5.1 keeps them as strings.
+    $raw = $state.enforcedUntilUtc
+    $until = if ($raw -is [datetime]) { [DateTimeOffset]$raw.ToUniversalTime() }
+             else { [DateTimeOffset]::Parse([string]$raw, [Globalization.CultureInfo]::InvariantCulture) }
+    return [pscustomobject]@{ Source = 'lock-state.json'; Locked = ($until -gt [DateTimeOffset]::UtcNow); Detail = "lock ends $($until.ToLocalTime())" }
+}
+
+function Get-LockState {
+    try { return Get-LockStateFromService } catch { Write-Verbose "Service not reachable over the pipe: $($_.Exception.Message)" }
+    try { return Get-LockStateFromMarker } catch { return [pscustomobject]@{ Source = 'unreadable'; Locked = $true; Detail = 'lock-state.json is unreadable' } }
+}
+
+# ---------------------------------------------------------------- registry helpers
+function Restore-HklmValue([string]$KeyPath, [string]$Name, $Entry) {
+    $path = "Registry::HKEY_LOCAL_MACHINE\$KeyPath"
+    switch ($Entry.Kind) {
+        'dword'  { New-Item -Path $path -Force | Out-Null; New-ItemProperty -Path $path -Name $Name -Value ([int]$Entry.Dword) -PropertyType DWord -Force | Out-Null }
+        'string' { New-Item -Path $path -Force | Out-Null; New-ItemProperty -Path $path -Name $Name -Value ([string]$Entry.Text) -PropertyType String -Force | Out-Null }
+        default  { if (Test-Path $path) { Remove-ItemProperty -Path $path -Name $Name -ErrorAction SilentlyContinue } }
+    }
+}
+
+function Restore-DohPolicies {
+    $backup = Join-Path $DataDir 'doh-backup.json'
+    if (Test-Path $backup) {
+        try {
+            foreach ($e in @(Get-Content $backup -Raw | ConvertFrom-Json)) { Restore-HklmValue $e.KeyPath $e.ValueName $e }
+            Remove-Item $backup -Force
+            Write-Host '   DoH policies restored from doh-backup.json'
+            return
+        } catch { Write-Warning "doh-backup.json is unreadable ($($_.Exception.Message)); removing FocusGuard's values instead." }
+    } elseif (-not $Force) {
+        Write-Host '   no DoH backup: FocusGuard did not change browser DNS policies'
+        return
+    }
+    # Backup missing/corrupt: remove only values that equal what FocusGuard enforces.
+    foreach ($key in $BrowserPolicyKeys) {
+        $path = "Registry::HKEY_LOCAL_MACHINE\$key"
+        if (-not (Test-Path $path)) { continue }
+        $props = Get-ItemProperty -Path $path
+        if ($props.PSObject.Properties['DnsOverHttpsMode'] -and $props.DnsOverHttpsMode -eq 'off') { Remove-ItemProperty $path -Name DnsOverHttpsMode }
+        if ($props.PSObject.Properties['BuiltInDnsClientEnabled'] -and $props.BuiltInDnsClientEnabled -eq 0) { Remove-ItemProperty $path -Name BuiltInDnsClientEnabled }
+    }
+}
+
+function Set-UserHiveValue([string]$HiveRoot, $Entry) {
+    $path = "Registry::$HiveRoot\$TaskMgrSubKey"
+    switch ($Entry.Kind) {
+        'dword'  { New-Item -Path $path -Force | Out-Null; New-ItemProperty -Path $path -Name 'DisableTaskMgr' -Value ([int]$Entry.Dword) -PropertyType DWord -Force | Out-Null }
+        'string' { New-Item -Path $path -Force | Out-Null; New-ItemProperty -Path $path -Name 'DisableTaskMgr' -Value ([string]$Entry.Text) -PropertyType String -Force | Out-Null }
+        default  { if (Test-Path $path) { Remove-ItemProperty -Path $path -Name 'DisableTaskMgr' -ErrorAction SilentlyContinue } }
+    }
+}
+
+function Restore-TaskManagerPolicy {
+    $backup = Join-Path $DataDir 'taskmgr-backup.json'
+    $entries = @()
+    if (Test-Path $backup) {
+        try { $entries = @(Get-Content $backup -Raw | ConvertFrom-Json) }
+        catch { Write-Warning "taskmgr-backup.json is unreadable; clearing DisableTaskMgr=1 from loaded user hives instead."; $entries = $null }
+    } elseif (-not $Force) {
+        Write-Host '   no Task Manager backup: FocusGuard did not disable Task Manager'
+        return
+    } else {
+        $entries = $null
+    }
+
+    if ($null -eq $entries) {
+        # Recovery mode: only S-1-5-21-* / S-1-12-1-* user hives, never .DEFAULT, service SIDs or *_Classes.
+        Get-ChildItem 'Registry::HKEY_USERS' | Where-Object { $_.PSChildName -match '^S-1-(5-21|12-1)(-\d+){4}$' } | ForEach-Object {
+            $path = "Registry::HKEY_USERS\$($_.PSChildName)\$TaskMgrSubKey"
+            if ((Test-Path $path) -and ((Get-ItemProperty $path).PSObject.Properties['DisableTaskMgr']) -and (Get-ItemProperty $path).DisableTaskMgr -eq 1) {
+                Remove-ItemProperty $path -Name 'DisableTaskMgr'
+                Write-Host "   Task Manager re-enabled for $($_.PSChildName)"
+            }
+        }
+        if (Test-Path $backup) { Remove-Item $backup -Force }
+        return
+    }
+
+    $remaining = @()
+    foreach ($e in $entries) {
+        if ($e.Sid -notmatch '^S-1-(5-21|12-1)(-\d+){4}$') { continue }
+        if (Test-Path "Registry::HKEY_USERS\$($e.Sid)") {
+            Set-UserHiveValue "HKEY_USERS\$($e.Sid)" $e
+            Write-Host "   Task Manager restored for $($e.Sid)"
+            continue
+        }
+        # Signed-out user: load their hive temporarily.
+        $profileKey = "Registry::HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows NT\CurrentVersion\ProfileList\$($e.Sid)"
+        $ntuser = if (Test-Path $profileKey) { Join-Path ([Environment]::ExpandEnvironmentVariables((Get-ItemProperty $profileKey).ProfileImagePath)) 'NTUSER.DAT' }
+        if (-not $ntuser -or -not (Test-Path $ntuser)) { Write-Warning "No profile found for $($e.Sid); skipping."; continue }
+        $mount = "HKU\SarimUninstall_$([Guid]::NewGuid().ToString('N').Substring(0, 8))"
+        if ((Invoke-Native 'reg.exe' @('load', $mount, $ntuser) -Quiet) -ne 0) { Write-Warning "Could not load the hive of $($e.Sid); it will keep DisableTaskMgr."; $remaining += $e; continue }
+        try {
+            Set-UserHiveValue ($mount -replace '^HKU', 'HKEY_USERS') $e
+            Write-Host "   Task Manager restored for signed-out user $($e.Sid)"
+        } finally {
+            [GC]::Collect(); [GC]::WaitForPendingFinalizers()
+            [void](Invoke-Native 'reg.exe' @('unload', $mount) -Quiet)
+        }
+    }
+    if ($remaining.Count -eq 0) { Remove-Item $backup -Force }
+    else { Write-Warning "$($remaining.Count) user hive(s) could not be restored; taskmgr-backup.json was kept." }
+}
+
+function Remove-ExtensionPolicy {
+    foreach ($key in $BrowserPolicyKeys) {
+        $path = "Registry::HKEY_LOCAL_MACHINE\$key\3rdparty\extensions\$ExtensionId"
+        if (Test-Path $path) { Remove-Item $path -Recurse -Force; Write-Host "   removed extension token policy under $key" }
+    }
+}
+
+function Remove-HostsBlock {
+    if (-not (Test-Path $HostsPath)) { return }
+    $text = [IO.File]::ReadAllText($HostsPath)
+    $cleaned = [regex]::Replace($text, '(?ms)^[ \t]*# === FOCUSGUARD START ===[ \t]*\r?\n.*?^[ \t]*# === FOCUSGUARD END ===[ \t]*(\r?\n)?', '')
+    if ($cleaned -ne $text) {
+        [IO.File]::WriteAllText($HostsPath, $cleaned.TrimEnd() + "`r`n", (New-Object Text.UTF8Encoding($false)))
+        [void](Invoke-Native 'ipconfig.exe' @('/flushdns') -Quiet)
+        Write-Host '   FocusGuard entries removed from the hosts file'
+    }
+}
+
+function Stop-AndDisable([string]$Name) {
+    $svc = Get-ServiceOrNull $Name
+    if (-not $svc) { return }
+    [void](Invoke-Native 'sc.exe' @('config', $Name, 'start=', 'disabled') -Quiet)   # watchdogs never restart a Disabled service
+    if ($svc.Status -ne 'Stopped') {
+        Write-Host "   stopping $Name..."
+        Stop-Service -Name $Name -Force -ErrorAction SilentlyContinue
+        try { $svc.WaitForStatus('Stopped', [TimeSpan]::FromSeconds(30)) }
+        catch {
+            $procId = (Get-CimInstance Win32_Service -Filter "Name='$Name'").ProcessId
+            if ($procId) { Write-Warning "$Name did not stop in 30 s; ending process $procId."; Stop-Process -Id $procId -Force }
+        }
+    }
+}
+
+# ================================================================ main
+Write-Host 'صَارِم (Sarim) uninstaller' -ForegroundColor Green
+
+# ---------------------------------------------------------------- 1. strict lock check
+Write-Step 'Checking for an active strict lock'
+$lock = Get-LockState
+Write-Host "   $($lock.Source): $($lock.Detail)"
+$createdBypass = $false
+if ($lock.Locked) {
+    if (-not $Force) {
+        Write-Host "`nA strict lock is active, so Sarim can't be uninstalled until it ends." -ForegroundColor Red
+        Write-Host 'Development/recovery only: re-run with -Force.' -ForegroundColor Red
+        exit 1
+    }
+    Write-Warning '-Force: creating DEV_BYPASS.flag so the service lifts every block before it is stopped.'
+    if (-not (Test-Path $DevBypass)) { New-Item -ItemType File -Path $DevBypass -Force | Out-Null; $createdBypass = $true }
+    Start-Sleep -Seconds 5   # the service re-checks the flag every second and cleans hosts/DoH/Task Manager
+}
+
+# ---------------------------------------------------------------- 2. services (Guardian first)
+Write-Step 'Stopping and removing services'
+Stop-AndDisable $GuardianName
+Stop-AndDisable $ServiceName
+foreach ($name in $GuardianName, $ServiceName) {
+    if (Get-ServiceOrNull $name) {
+        $code = Invoke-Native 'sc.exe' @('delete', $name)
+        if ($code -ne 0) { Write-Warning "sc.exe delete $name failed ($code); it will be removed after a reboot." }
+    }
+}
+
+# ---------------------------------------------------------------- 3. system policy cleanup
+Write-Step 'Restoring registry policies and the hosts file'
+Restore-TaskManagerPolicy
+Restore-DohPolicies
+Remove-ExtensionPolicy
+Remove-HostsBlock
+
+# ---------------------------------------------------------------- 4. binaries + shortcut
+Write-Step "Removing $InstallDir and the Start Menu shortcut"
+Get-Process -Name 'FocusGuard.UI' -ErrorAction SilentlyContinue | ForEach-Object { Write-Host "   closing Sarim app (PID $($_.Id))"; Stop-Process -Id $_.Id -Force }
+if (Test-Path $InstallDir) {
+    if ((Get-Item $InstallDir -Force).Attributes -band [IO.FileAttributes]::ReparsePoint) { (Get-Item $InstallDir -Force).Delete() }
+    else { Remove-Item $InstallDir -Recurse -Force }
+}
+if (Test-Path -LiteralPath $Shortcut) { Remove-Item -LiteralPath $Shortcut -Force }
+
+# ---------------------------------------------------------------- 5. data folder
+if (Test-Path $DataDir) {
+    $choice = $Data
+    if ($choice -eq 'Ask') {
+        $answer = Read-Host "Delete $DataDir (blocklists, schedules, logs, auth.token)? [y/N]"
+        $choice = if ($answer -match '^(y|yes|نعم)$') { 'Delete' } else { 'Keep' }
+    }
+    if ($choice -eq 'Delete') {
+        Write-Step "Deleting $DataDir"
+        [void](Invoke-Native 'icacls.exe' @($DataDir, '/reset', '/T', '/C', '/Q') -Quiet)   # back to inherited ACLs first
+        [void](Invoke-Native 'icacls.exe' @($DataDir, '/grant', '*S-1-5-32-544:(OI)(CI)F', '/T', '/C', '/Q') -Quiet)
+        Remove-Item $DataDir -Recurse -Force
+    } else {
+        if ($createdBypass) { Remove-Item $DevBypass -Force -ErrorAction SilentlyContinue }
+        Write-Host "`nKept $DataDir (re-installing picks up your blocklists and settings)."
+    }
+}
+
+Write-Host "`nصَارِم (Sarim) has been uninstalled." -ForegroundColor Green
+Write-Host 'Remove the browser extension from chrome://extensions / edge://extensions / brave://extensions if you loaded it.'

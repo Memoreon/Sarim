@@ -8,4 +8,16 @@ public sealed record ServiceSettings
     /// so browsers resolve through the hosts file. Turning this off is refused while a lock is enforcing.
     /// </summary>
     public bool DohEnforcementEnabled { get; init; } = true;
+
+    /// <summary>
+    /// Disable Task Manager (<c>DisableTaskMgr = 1</c> in every signed-in user's policy hive) while a lock is enforcing.
+    /// Strict enforcement only: never applied in DEBUG builds or while DEV_BYPASS.flag exists. Off by default;
+    /// turning it off is refused while a lock is enforcing.
+    /// </summary>
+    public bool TaskManagerLockEnabled { get; init; }
+
+    /// <summary>True when <paramref name="next"/> switches off any protection that is on in this instance.</summary>
+    public bool IsLoosenedBy(ServiceSettings next) =>
+        (DohEnforcementEnabled && !next.DohEnforcementEnabled) ||
+        (TaskManagerLockEnabled && !next.TaskManagerLockEnabled);
 }

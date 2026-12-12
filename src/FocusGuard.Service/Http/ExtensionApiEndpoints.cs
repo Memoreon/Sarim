@@ -8,15 +8,36 @@ using FocusGuard.Core.Ipc;
 using FocusGuard.Core.Time;
 using FocusGuard.Service.Enforcement;
 using Microsoft.AspNetCore.Routing;
+using Microsoft.AspNetCore.Server.Kestrel.Core;
 
 namespace FocusGuard.Service.Http;
 
 /// <summary>
-/// Loopback HTTP API for the browser extension. Every /api request must carry the shared token and a
-/// loopback Host header (the latter defeats DNS-rebinding attacks from web pages).
+/// Loopback HTTP API for the browser extension. Every /api request must carry the shared token (compared in
+/// constant time), a loopback Host header (defeats DNS rebinding) and, when the browser sends an Origin, the
+/// FocusGuard extension's own origin (a web page can never talk to the API, even if it learned the token).
 /// </summary>
 public static partial class ExtensionApiEndpoints
 {
+    public const int MaxRequestBodyBytes = 16 * 1024;
+    public const int MaxInstanceIdLength = 64;
+    private static readonly string ExtensionOrigin = $"chrome-extension://{FocusGuardConstants.ExtensionId}";
+
+    /// <summary>Kestrel limits for the extension API: tiny bodies and headers, bounded connections, short timeouts.</summary>
+    public static void ApplyHardenedLimits(KestrelServerOptions kestrel)
+    {
+        kestrel.AddServerHeader = false;
+        var limits = kestrel.Limits;
+        limits.MaxRequestBodySize = MaxRequestBodyBytes;
+        limits.MaxRequestHeadersTotalSize = 16 * 1024;
+        limits.MaxRequestHeaderCount = 40;
+        limits.MaxRequestLineSize = 4 * 1024;
+        limits.MaxConcurrentConnections = 64;
+        limits.MaxConcurrentUpgradedConnections = 0;
+        limits.RequestHeadersTimeout = TimeSpan.FromSeconds(10);
+        limits.KeepAliveTimeout = TimeSpan.FromSeconds(30);
+    }
+
     public static IServiceCollection AddFocusGuardJson(this IServiceCollection services) =>
         services.ConfigureHttpJsonOptions(o =>
         {
@@ -29,7 +50,7 @@ public static partial class ExtensionApiEndpoints
         var api = app.MapGroup("/api").AddEndpointFilter(async (context, next) =>
         {
             var http = context.HttpContext;
-            if (!IsLoopbackHost(http.Request.Host.Host))
+            if (!IsLoopbackHost(http.Request.Host.Host) || !IsAllowedOrigin(http.Request.Headers.Origin.ToString()))
                 return Results.StatusCode(StatusCodes.Status403Forbidden);
 
             var expected = http.RequestServices.GetRequiredService<AuthTokenStore>().Token;
@@ -57,7 +78,8 @@ public static partial class ExtensionApiEndpoints
         api.MapPost("/heartbeat", (HeartbeatRequest body, HeartbeatTracker tracker, ISystemClock clock) =>
         {
             var browser = body.Browser?.Trim().ToLowerInvariant() ?? "";
-            if (!BrowserNameRegex().IsMatch(browser) || (body.ExtensionVersion?.Length ?? 0) > 32)
+            if (!BrowserNameRegex().IsMatch(browser) || (body.ExtensionVersion?.Length ?? 0) > 32 ||
+                (body.InstanceId?.Length ?? 0) > MaxInstanceIdLength)
                 return Results.BadRequest();
 
             // Without incognito access the extension cannot see private windows, so a heartbeat from it does
@@ -71,6 +93,10 @@ public static partial class ExtensionApiEndpoints
 
         return app;
     }
+
+    /// <summary>No Origin (service worker GETs, tests) or exactly the extension's origin.</summary>
+    private static bool IsAllowedOrigin(string origin) =>
+        origin.Length == 0 || string.Equals(origin, ExtensionOrigin, StringComparison.OrdinalIgnoreCase);
 
     private static bool IsLoopbackHost(string host) =>
         host is "127.0.0.1" or "localhost" or "[::1]" or "::1";

@@ -339,6 +339,13 @@
     <sys:String x:Key="Set.DohNoteLocked">A lock is active, so this stays on until it ends.</sys:String>
     <sys:String x:Key="Set.DohOn">Secure DNS will be turned off during web blocks</sys:String>
     <sys:String x:Key="Set.DohOff">Browsers keep their own secure DNS setting</sys:String>
+    <sys:String x:Key="Set.TaskMgrTitle">Disable Task Manager during strict locks</sys:String>
+    <sys:String x:Key="Set.TaskMgrBody">Stops Task Manager from being used to end Sarim or your browsers while a strict lock is active. Task Manager comes back on its own when the lock ends or the service stops.</sys:String>
+    <sys:String x:Key="Set.TaskMgrA11y">Disable Task Manager during strict locks</sys:String>
+    <sys:String x:Key="Set.TaskMgrNoteLocked">A lock is active, so this stays on until it ends.</sys:String>
+    <sys:String x:Key="Set.TaskMgrNoteDev">Developer mode is on (Debug build or DEV_BYPASS.flag), so Task Manager won't be disabled.</sys:String>
+    <sys:String x:Key="Set.TaskMgrOn">Task Manager will be disabled during strict locks</sys:String>
+    <sys:String x:Key="Set.TaskMgrOff">Task Manager stays available during locks</sys:String>
     <sys:String x:Key="Set.StartupError">Couldn't change startup</sys:String>
     <sys:String x:Key="Set.StartupErrorBody">Windows refused to update the sign-in startup entry.</sys:String>
     <sys:String x:Key="Set.Extension">Browser extension</sys:String>
@@ -414,5 +421,6 @@
     <sys:String x:Key="Err.Internal">The service ran into a problem. Try again.</sys:String>
     <sys:String x:Key="Err.LockEnforcing">This lock is enforcing right now and can't be removed.</sys:String>
     <sys:String x:Key="Err.DohLocked">Secure DNS protection can't be turned off while a lock is active.</sys:String>
+    <sys:String x:Key="Err.TaskMgrLocked">Task Manager lockdown can't be turned off while a lock is active.</sys:String>
     <sys:String x:Key="Err.RandomOnly">Only random-text locks can be ended early.</sys:String>
 </ResourceDictionary>
