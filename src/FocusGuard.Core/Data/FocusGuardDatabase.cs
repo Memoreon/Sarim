@@ -1,0 +1,123 @@
+using Microsoft.Data.Sqlite;
+
+namespace FocusGuard.Core.Data;
+
+/// <summary>
+/// Owns the SQLite file (default <c>%ProgramData%\FocusGuard\focusguard.db</c>), runs schema
+/// migrations and hands out configured connections. Timestamps are stored as UTC ticks.
+/// </summary>
+public sealed class FocusGuardDatabase
+{
+    public const int SchemaVersion = 1;
+
+    private readonly string _connectionString;
+
+    public FocusGuardDatabase(string databasePath)
+    {
+        DatabasePath = Path.GetFullPath(databasePath);
+        _connectionString = new SqliteConnectionStringBuilder
+        {
+            DataSource = DatabasePath,
+            Mode = SqliteOpenMode.ReadWriteCreate,
+            Pooling = true,
+            DefaultTimeout = 30,
+        }.ToString();
+    }
+
+    public static FocusGuardDatabase CreateDefault() => new(FocusGuardPaths.DatabasePath);
+
+    public string DatabasePath { get; }
+
+    public async Task InitializeAsync(CancellationToken cancellationToken = default)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(DatabasePath)!);
+
+        await using var conn = await OpenAsync(cancellationToken).ConfigureAwait(false);
+        await conn.ExecuteAsync("PRAGMA journal_mode = WAL;", cancellationToken).ConfigureAwait(false);
+
+        var version = Convert.ToInt32(await conn.ScalarAsync("PRAGMA user_version;", cancellationToken).ConfigureAwait(false));
+        if (version >= SchemaVersion)
+            return;
+
+        await using var tx = (SqliteTransaction)await conn.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
+        await conn.ExecuteAsync(SchemaV1, cancellationToken, tx).ConfigureAwait(false);
+        await conn.ExecuteAsync($"PRAGMA user_version = {SchemaVersion};", cancellationToken, tx).ConfigureAwait(false);
+        await tx.CommitAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task<SqliteConnection> OpenAsync(CancellationToken cancellationToken = default)
+    {
+        var conn = new SqliteConnection(_connectionString);
+        try
+        {
+            await conn.OpenAsync(cancellationToken).ConfigureAwait(false);
+            await conn.ExecuteAsync("PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;", cancellationToken).ConfigureAwait(false);
+            return conn;
+        }
+        catch
+        {
+            await conn.DisposeAsync().ConfigureAwait(false);
+            throw;
+        }
+    }
+
+    private const string SchemaV1 = """
+        CREATE TABLE IF NOT EXISTS block_lists (
+            id           INTEGER PRIMARY KEY,
+            name         TEXT    NOT NULL UNIQUE COLLATE NOCASE,
+            enabled      INTEGER NOT NULL DEFAULT 1,
+            created_utc  INTEGER NOT NULL
+        );
+
+        CREATE TABLE IF NOT EXISTS block_rules (
+            id             INTEGER PRIMARY KEY,
+            block_list_id  INTEGER NOT NULL REFERENCES block_lists(id) ON DELETE CASCADE,
+            rule_type      TEXT    NOT NULL,
+            value          TEXT    NOT NULL,
+            UNIQUE (block_list_id, rule_type, value)
+        );
+
+        CREATE TABLE IF NOT EXISTS schedules (
+            id             INTEGER PRIMARY KEY,
+            name           TEXT    NOT NULL,
+            block_list_id  INTEGER NOT NULL REFERENCES block_lists(id) ON DELETE CASCADE,
+            enabled        INTEGER NOT NULL DEFAULT 1
+        );
+
+        CREATE TABLE IF NOT EXISTS schedule_windows (
+            id             INTEGER PRIMARY KEY,
+            schedule_id    INTEGER NOT NULL REFERENCES schedules(id) ON DELETE CASCADE,
+            day            INTEGER NOT NULL CHECK (day BETWEEN 0 AND 6),
+            start_seconds  INTEGER NOT NULL CHECK (start_seconds BETWEEN 0 AND 86399),
+            end_seconds    INTEGER NOT NULL CHECK (end_seconds BETWEEN 0 AND 86399)
+        );
+
+        CREATE TABLE IF NOT EXISTS locks (
+            id                     INTEGER PRIMARY KEY,
+            type                   TEXT    NOT NULL,
+            block_list_id          INTEGER NULL,
+            schedule_id            INTEGER NULL,
+            created_utc            INTEGER NOT NULL,
+            status                 TEXT    NOT NULL,
+            ended_utc              INTEGER NULL,
+            boot_id                TEXT    NULL,
+            random_text_length     INTEGER NULL,
+            duration_ms            INTEGER NULL,
+            elapsed_ms             INTEGER NULL,
+            checkpoint_uptime_ms   INTEGER NULL,
+            checkpoint_utc         INTEGER NULL,
+            checkpoint_boot_id     TEXT    NULL
+        );
+        CREATE INDEX IF NOT EXISTS ix_locks_status ON locks(status);
+
+        CREATE TABLE IF NOT EXISTS logs (
+            id             INTEGER PRIMARY KEY,
+            timestamp_utc  INTEGER NOT NULL,
+            kind           TEXT    NOT NULL,
+            category       TEXT    NOT NULL,
+            detail         TEXT    NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS ix_logs_kind_time ON logs(kind, timestamp_utc);
+        CREATE INDEX IF NOT EXISTS ix_logs_time ON logs(timestamp_utc);
+        """;
+}

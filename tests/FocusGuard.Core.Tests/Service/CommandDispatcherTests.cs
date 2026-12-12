@@ -1,0 +1,204 @@
+using FocusGuard.Core.Data;
+using FocusGuard.Core.Ipc;
+using FocusGuard.Core.Models;
+using FocusGuard.Core.Tests.Data;
+using FocusGuard.Core.Tests.TestDoubles;
+using FocusGuard.Service.Enforcement;
+using FocusGuard.Service.Ipc;
+using Microsoft.Extensions.Logging.Abstractions;
+
+namespace FocusGuard.Core.Tests.Service;
+
+public class CommandDispatcherTests : DatabaseTestBase
+{
+    private readonly FakeClock _clock = new();
+    private readonly FakeGuard _guard = new();
+    private CommandDispatcher _dispatcher = null!;
+
+    public override async Task InitializeAsync()
+    {
+        await base.InitializeAsync();
+        var lists = new BlockListRepository(Db);
+        var schedules = new ScheduleRepository(Db);
+        var locks = new LockRepository(Db);
+        var logs = new LogRepository(Db);
+        var engine = new EnforcementEngine(lists, schedules, locks, logs, _clock, TimeZoneInfo.Utc,
+            NullLogger<EnforcementEngine>.Instance);
+        _dispatcher = new CommandDispatcher(lists, schedules, locks, logs, engine, _clock, _guard,
+            new UnlockChallengeStore(_clock), TimeZoneInfo.Utc, NullLogger<CommandDispatcher>.Instance);
+    }
+
+    private Task<IpcResponse> Send(string command) => _dispatcher.HandleAsync(new IpcRequest(command), CancellationToken.None);
+
+    private Task<IpcResponse> Send<T>(string command, T payload) =>
+        _dispatcher.HandleAsync(IpcRequest.Create(command, payload), CancellationToken.None);
+
+    private async Task<TResult> Ok<TResult>(string command, object payload)
+    {
+        var response = await Send(command, payload);
+        Assert.True(response.Success, response.Error);
+        return response.GetPayload<TResult>()!;
+    }
+
+    private async Task<BlockList> NewListWithRule(string name = "Social", string domain = "reddit.com")
+    {
+        var list = await Ok<BlockList>(IpcCommands.CreateBlockList, new CreateBlockListRequest(name));
+        await Ok<BlockRule>(IpcCommands.AddRule, new AddRuleRequest(list.Id, RuleType.Domain, domain));
+        return list;
+    }
+
+    private Task<LockSummary> LockList(long listId, double seconds = 1800) =>
+        Ok<LockSummary>(IpcCommands.CreateLock, new CreateLockRequest(LockType.Timer, listId, DurationSeconds: seconds));
+
+    [Fact]
+    public async Task Unknown_command_is_rejected()
+    {
+        var response = await Send("nope");
+
+        Assert.False(response.Success);
+        Assert.Equal(IpcErrorCodes.UnknownCommand, response.ErrorCode);
+    }
+
+    [Fact]
+    public async Task Created_list_and_rule_are_returned_by_list_command()
+    {
+        await NewListWithRule();
+
+        var response = await Send(IpcCommands.GetBlockLists);
+        var lists = response.GetPayload<List<BlockList>>()!;
+
+        Assert.Equal("reddit.com", Assert.Single(Assert.Single(lists).Rules).Value);
+    }
+
+    [Fact]
+    public async Task Invalid_rule_value_is_an_invalid_request()
+    {
+        var list = await Ok<BlockList>(IpcCommands.CreateBlockList, new CreateBlockListRequest("Social"));
+
+        var response = await Send(IpcCommands.AddRule, new AddRuleRequest(list.Id, RuleType.Domain, "not a domain"));
+
+        Assert.Equal(IpcErrorCodes.InvalidRequest, response.ErrorCode);
+    }
+
+    [Fact]
+    public async Task Removing_rule_from_locked_list_is_refused()
+    {
+        var list = await NewListWithRule();
+        await LockList(list.Id);
+        var rule = (await Ok<List<BlockList>>(IpcCommands.GetBlockLists, new { }))[0].Rules[0];
+
+        var response = await Send(IpcCommands.RemoveRule, new IdRequest(rule.Id));
+
+        Assert.Equal(IpcErrorCodes.LockActive, response.ErrorCode);
+    }
+
+    [Fact]
+    public async Task Adding_rule_to_locked_list_is_allowed()
+    {
+        var list = await NewListWithRule();
+        await LockList(list.Id);
+
+        var response = await Send(IpcCommands.AddRule, new AddRuleRequest(list.Id, RuleType.Domain, "x.com"));
+
+        Assert.True(response.Success);
+    }
+
+    [Fact]
+    public async Task Disabling_or_deleting_locked_list_is_refused()
+    {
+        var list = await NewListWithRule();
+        await LockList(list.Id);
+
+        Assert.Equal(IpcErrorCodes.LockActive,
+            (await Send(IpcCommands.SetBlockListEnabled, new SetEnabledRequest(list.Id, false))).ErrorCode);
+        Assert.Equal(IpcErrorCodes.LockActive,
+            (await Send(IpcCommands.DeleteBlockList, new IdRequest(list.Id))).ErrorCode);
+    }
+
+    [Fact]
+    public async Task Deleting_missing_list_is_not_found()
+    {
+        Assert.Equal(IpcErrorCodes.NotFound, (await Send(IpcCommands.DeleteBlockList, new IdRequest(999))).ErrorCode);
+    }
+
+    [Fact]
+    public async Task Timer_lock_is_created_enforcing()
+    {
+        var list = await NewListWithRule();
+
+        var summary = await LockList(list.Id, seconds: 600);
+
+        Assert.True(summary.IsEnforcing);
+        Assert.Equal(600, summary.RemainingSeconds);
+    }
+
+    [Fact]
+    public async Task Timer_lock_without_positive_duration_is_invalid()
+    {
+        var response = await Send(IpcCommands.CreateLock, new CreateLockRequest(LockType.Timer, null, DurationSeconds: 0));
+
+        Assert.Equal(IpcErrorCodes.InvalidRequest, response.ErrorCode);
+    }
+
+    [Fact]
+    public async Task Correct_random_text_unlocks_and_list_becomes_editable()
+    {
+        var list = await NewListWithRule();
+        var lck = await Ok<LockSummary>(IpcCommands.CreateLock,
+            new CreateLockRequest(LockType.RandomText, list.Id, RandomTextLength: 40));
+
+        var challenge = await Ok<UnlockChallenge>(IpcCommands.RequestUnlockChallenge, new IdRequest(lck.Id));
+        var unlock = await Send(IpcCommands.SubmitUnlockChallenge, new SubmitUnlockRequest(lck.Id, challenge.Text));
+
+        Assert.True(unlock.Success, unlock.Error);
+        Assert.Equal(40, challenge.Text.Length);
+        Assert.True((await Send(IpcCommands.DeleteBlockList, new IdRequest(list.Id))).Success);
+    }
+
+    [Fact]
+    public async Task Wrong_text_fails_and_challenge_cannot_be_reused()
+    {
+        var list = await NewListWithRule();
+        var lck = await Ok<LockSummary>(IpcCommands.CreateLock,
+            new CreateLockRequest(LockType.RandomText, list.Id, RandomTextLength: 40));
+        var challenge = await Ok<UnlockChallenge>(IpcCommands.RequestUnlockChallenge, new IdRequest(lck.Id));
+
+        var wrong = await Send(IpcCommands.SubmitUnlockChallenge, new SubmitUnlockRequest(lck.Id, "wrong"));
+        var reuse = await Send(IpcCommands.SubmitUnlockChallenge, new SubmitUnlockRequest(lck.Id, challenge.Text));
+
+        Assert.False(wrong.Success);
+        Assert.False(reuse.Success);
+        Assert.Equal(IpcErrorCodes.LockActive, (await Send(IpcCommands.DeleteBlockList, new IdRequest(list.Id))).ErrorCode);
+    }
+
+    [Fact]
+    public async Task Status_reports_enforcing_locks_and_guard_state()
+    {
+        _guard.Strict = false;
+        var list = await NewListWithRule();
+        await LockList(list.Id);
+
+        var status = (await Send(IpcCommands.GetStatus)).GetPayload<ServiceStatus>()!;
+
+        Assert.False(status.StrictEnforcementAllowed);
+        Assert.True(status.AnyLockEnforcing);
+        Assert.True(status.WebBlockActive);
+        Assert.Single(status.Locks);
+    }
+
+    [Fact]
+    public async Task Editing_schedule_of_locked_list_is_refused()
+    {
+        var list = await NewListWithRule();
+        var schedule = await Ok<Schedule>(IpcCommands.SaveSchedule, new Schedule
+        {
+            Name = "Work", BlockListId = list.Id,
+            Windows = [new TimeWindow(DayOfWeek.Monday, new TimeOnly(9, 0), new TimeOnly(17, 0))],
+        });
+        await LockList(list.Id);
+
+        var response = await Send(IpcCommands.SaveSchedule, schedule with { Enabled = false });
+
+        Assert.Equal(IpcErrorCodes.LockActive, response.ErrorCode);
+    }
+}
