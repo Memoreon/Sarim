@@ -21,6 +21,17 @@
 .PARAMETER Data
     Ask (default), Keep or Delete C:\ProgramData\Sarim without prompting.
 
+.PARAMETER CheckLockOnly
+    Only report whether a strict lock is enforcing, then exit: code 0 = no lock, 3 = locked (or the state can't be
+    read, which counts as locked). Changes nothing and doesn't self-elevate. Sarim-Setup.exe uses this before it
+    upgrades or uninstalls.
+
+.PARAMETER KeepInstallDir
+    Leave C:\Program Files\Sarim in place (Sarim-Setup's uninstaller removes the files it installed itself).
+
+.PARAMETER LogFile
+    Also write everything the script prints to this file (appended).
+
 .EXAMPLE
     powershell -ExecutionPolicy Bypass -File .\scripts\uninstall-service.ps1
 #>
@@ -28,15 +39,20 @@
 param(
     [switch]$Force,
     [ValidateSet('Ask', 'Keep', 'Delete')][string]$Data = 'Ask',
-    [string]$InstallDir = (Join-Path $env:ProgramFiles 'Sarim')
+    [string]$InstallDir = (Join-Path $env:ProgramFiles 'Sarim'),
+    [switch]$CheckLockOnly,
+    [switch]$KeepInstallDir,
+    [string]$LogFile
 )
 
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 
+if ($LogFile) { try { Start-Transcript -Path $LogFile -Append | Out-Null } catch { Write-Warning "Could not start the log $LogFile ($($_.Exception.Message))." } }
+
 # ---------------------------------------------------------------- self-elevation
 $principal = New-Object Security.Principal.WindowsPrincipal([Security.Principal.WindowsIdentity]::GetCurrent())
-if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
+if (-not $CheckLockOnly -and -not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
     Write-Host 'Administrator rights are required; asking Windows to elevate...' -ForegroundColor Yellow
     $relaunch = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-NoExit', '-File', "`"$PSCommandPath`"")
     foreach ($p in $PSBoundParameters.GetEnumerator()) {
@@ -251,6 +267,13 @@ function Stop-AndDisable([string]$Name) {
 }
 
 # ================================================================ main
+if ($CheckLockOnly) {
+    $lock = Get-LockState
+    Write-Host "Strict lock check - $($lock.Source): $($lock.Detail)"
+    if ($lock.Locked) { exit 3 }
+    exit 0
+}
+
 Write-Host 'صَارِم (Sarim) uninstaller' -ForegroundColor Green
 
 # ---------------------------------------------------------------- 1. strict lock check
@@ -288,9 +311,10 @@ Remove-ExtensionPolicy
 Remove-HostsBlock
 
 # ---------------------------------------------------------------- 4. binaries + shortcut
-Write-Step "Removing $InstallDir and the Start Menu shortcut"
+if ($KeepInstallDir) { Write-Step 'Removing the Start Menu shortcut (Setup removes the program files itself)' }
+else { Write-Step "Removing $InstallDir and the Start Menu shortcut" }
 Get-Process -Name 'Sarim.UI' -ErrorAction SilentlyContinue | ForEach-Object { Write-Host "   closing Sarim app (PID $($_.Id))"; Stop-Process -Id $_.Id -Force }
-if (Test-Path $InstallDir) {
+if (-not $KeepInstallDir -and (Test-Path $InstallDir)) {
     if ((Get-Item $InstallDir -Force).Attributes -band [IO.FileAttributes]::ReparsePoint) { (Get-Item $InstallDir -Force).Delete() }
     else { Remove-Item $InstallDir -Recurse -Force }
 }

@@ -1,0 +1,107 @@
+# Publishing صَارِم (Sarim) to winget
+
+The installer `Sarim-Setup-<version>.exe` is an Inno Setup installer that winget can install, upgrade and uninstall
+silently. Package submissions go to [microsoft/winget-pkgs](https://github.com/microsoft/winget-pkgs) as a pull
+request, made with [wingetcreate](https://github.com/microsoft/winget-create).
+
+## Before the first submission
+
+1. Publish a GitHub Release by pushing a `vX.Y.Z` tag (see the README's *Release* section). winget needs a public,
+   permanent HTTPS URL for the installer, which is the release asset URL:
+   `https://github.com/<owner>/<repo>/releases/download/vX.Y.Z/Sarim-Setup-X.Y.Z.exe`
+2. Choose the package identifier, in the form `Publisher.Package` (for example `<YourGitHubName>.Sarim`). It's
+   permanent, so pick it once and use it for every update.
+3. Install wingetcreate: `winget install -e --id Microsoft.WingetCreate`
+4. Create a GitHub personal access token (classic, `public_repo` scope) for the pull request. Pass it with
+   `--token`, or store it once with `wingetcreate token --store`. Never commit it.
+5. Test the release installer in Windows Sandbox first: interactive install, `/VERYSILENT` install, upgrade,
+   uninstall, and the refusal while a strict lock is active.
+
+## First submission: `wingetcreate new`
+
+```powershell
+wingetcreate new "https://github.com/<owner>/<repo>/releases/download/v0.4.0/Sarim-Setup-0.4.0.exe|x64"
+```
+
+`new` is interactive. It downloads the installer, detects the Inno Setup type and asks for the remaining fields.
+Use these answers:
+
+| Field | Value |
+|---|---|
+| `PackageIdentifier` | `<Publisher>.Sarim` |
+| `PackageVersion` | `0.4.0` (the same as the tag, without `v`) |
+| `PackageName` | `Sarim` (`صَارِم (Sarim)` is fine in the locale manifest as well) |
+| `Publisher` | must equal `AppPublisher` in `installer/Sarim.iss`, `Sarim` unless overridden by `build-installer.ps1 -Publisher` |
+| `License` | the project's license |
+| `ShortDescription` | Tamper-resistant website, app and full-PC blocker for Windows |
+| `InstallerType` | `inno` |
+| `Architecture` | `x64`. The setup program itself is a 32-bit Inno Setup executable, so detection says `x86`. Always add `\|x64` to the URL |
+| `Scope` | `machine` |
+| `ElevationRequirement` | `elevatesSelf` (`PrivilegesRequired=admin`, so Setup asks for elevation itself) |
+| `UpgradeBehavior` | `install` (Setup upgrades in place; data in `C:\ProgramData\Sarim` is kept) |
+| `ProductCode` | `{672E21A6-B8B9-40D7-9B5D-3B761EDFF1DD}_is1` (the fixed `AppId` plus `_is1`) |
+
+Then check the generated installer manifest for these points before submitting:
+
+```yaml
+InstallerType: inno
+Scope: machine
+ElevationRequirement: elevatesSelf
+UpgradeBehavior: install
+InstallModes:
+  - interactive
+  - silent
+  - silentWithProgress
+# winget's default Inno switches are already right:
+#   silent:              /SP- /VERYSILENT /SUPPRESSMSGBOXES /NORESTART
+#   silentWithProgress:  /SP- /SILENT /SUPPRESSMSGBOXES /NORESTART
+ExpectedReturnCodes:
+  - InstallerReturnCode: 1        # refused at startup: a strict lock is active (or the lock check failed)
+    ReturnResponse: blockedByPolicy
+  - InstallerReturnCode: 7        # refused in "Preparing to install" (lock started, or services wouldn't stop)
+    ReturnResponse: blockedByPolicy
+  - InstallerReturnCode: 10       # files installed, but registering/starting the services failed
+    ReturnResponse: contactSupport
+AppsAndFeaturesEntries:
+  - DisplayName: صَارِم (Sarim)
+    ProductCode: '{672E21A6-B8B9-40D7-9B5D-3B761EDFF1DD}_is1'
+Installers:
+  - Architecture: x64
+    InstallerUrl: https://github.com/<owner>/<repo>/releases/download/v0.4.0/Sarim-Setup-0.4.0.exe
+    InstallerSha256: <the hash from SHA256SUMS.txt, upper-case>
+```
+
+Validate and test locally, in Windows Sandbox and not on your main PC:
+
+```powershell
+winget validate --manifest .\manifests\<p>\<Publisher>\Sarim\0.4.0
+winget install --manifest .\manifests\<p>\<Publisher>\Sarim\0.4.0   # needs: winget settings --enable LocalManifestFiles
+```
+
+Submit by re-running `new` with `--token <PAT>` and answering yes to the submit question. Or use
+`wingetcreate submit --token <PAT> .\manifests\<p>\<Publisher>\Sarim\0.4.0`.
+
+## Every later release: `wingetcreate update`
+
+After the `vX.Y.Z` GitHub Release is published:
+
+```powershell
+wingetcreate update <Publisher>.Sarim `
+  --version 0.5.0 `
+  --urls "https://github.com/<owner>/<repo>/releases/download/v0.5.0/Sarim-Setup-0.5.0.exe|x64" `
+  --release-notes-url "https://github.com/<owner>/<repo>/releases/tag/v0.5.0" `
+  --submit --token <PAT>
+```
+
+The quotes around the URL matter: `|` is the pipe operator in PowerShell.
+
+## Notes
+
+- **Never change `AppId`** in `installer/Sarim.iss`. winget (through `ProductCode`) and Inno Setup's upgrade
+  detection both identify the installed app by it.
+- The silent uninstall winget runs (`unins000.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART`) keeps
+  `C:\ProgramData\Sarim`. `/PURGEDATA` deletes it too, but winget never passes that switch.
+- While a strict lock is enforcing, `winget upgrade` and `winget uninstall` fail with exit code 1 on purpose.
+  That's the product working, not a broken package; the validation pipeline runs without a lock.
+- The installer isn't code-signed yet. SmartScreen may warn on first download, and winget-pkgs moderators may ask
+  about it. Signing the setup (Inno Setup `SignTool=`) is a later step.

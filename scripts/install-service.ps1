@@ -34,6 +34,18 @@
     With -PackageOnly: where to write the package. Without it: install from this pre-built package instead of
     publishing (this is what you run inside Windows Sandbox).
 
+.PARAMETER StopOnly
+    Installer mode (used by Sarim-Setup.exe before it replaces files): disable and stop SarimGuardian, then Sarim,
+    close Sarim.UI, and exit. Nothing is copied or registered. Requires an elevated prompt (no self-elevation).
+
+.PARAMETER SkipCopy
+    Installer mode (used by Sarim-Setup.exe after it copied the files): the binaries are already in -InstallDir.
+    Skips publishing, stopping and copying; re-applies the folder ACLs, registers and starts the services and
+    creates the Start Menu shortcut. Requires an elevated prompt (no self-elevation).
+
+.PARAMETER LogFile
+    Also write everything the script prints to this file (appended).
+
 .EXAMPLE
     powershell -ExecutionPolicy Bypass -File .\scripts\install-service.ps1
 
@@ -46,15 +58,24 @@ param(
     [string]$InstallDir = (Join-Path $env:ProgramFiles 'Sarim'),
     [switch]$NoStart,
     [switch]$PackageOnly,
-    [string]$PackageDir
+    [string]$PackageDir,
+    [switch]$StopOnly,
+    [switch]$SkipCopy,
+    [string]$LogFile
 )
 
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 
+if ($LogFile) { try { Start-Transcript -Path $LogFile -Append | Out-Null } catch { Write-Warning "Could not start the log $LogFile ($($_.Exception.Message))." } }
+if (($StopOnly -or $SkipCopy) -and ($PackageOnly -or $PackageDir)) { throw '-StopOnly / -SkipCopy cannot be combined with -PackageOnly or -PackageDir.' }
+if ($StopOnly -and $SkipCopy) { throw 'Use either -StopOnly or -SkipCopy, not both.' }
+
 # ---------------------------------------------------------------- self-elevation
 $principal = New-Object Security.Principal.WindowsPrincipal([Security.Principal.WindowsIdentity]::GetCurrent())
-if (-not $PackageOnly -and -not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
+$isAdmin = $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+if (($StopOnly -or $SkipCopy) -and -not $isAdmin) { throw 'Installer modes (-StopOnly / -SkipCopy) must run elevated.' }
+if (-not $PackageOnly -and -not $isAdmin) {
     Write-Host 'Administrator rights are required; asking Windows to elevate...' -ForegroundColor Yellow
     $relaunch = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-NoExit', '-File', "`"$PSCommandPath`"")
     foreach ($p in $PSBoundParameters.GetEnumerator()) {
@@ -123,6 +144,17 @@ function Stop-SarimService([string]$Name) {
     }
 }
 
+function Close-SarimApp {
+    # Only copies running from this install; ask nicely first (tray app: WM_CLOSE to its windows), then end them.
+    $apps = @(Get-Process -Name 'Sarim.UI' -ErrorAction SilentlyContinue |
+        Where-Object { $_.Path -and $_.Path.StartsWith($InstallDir, [StringComparison]::OrdinalIgnoreCase) })
+    foreach ($app in $apps) {
+        Write-Host "   closing Sarim app (PID $($app.Id))"
+        try { [void]$app.CloseMainWindow() } catch { }
+        if (-not $app.WaitForExit(3000)) { Stop-Process -Id $app.Id -Force -ErrorAction SilentlyContinue }
+    }
+}
+
 function Register-SarimService([string]$Name, [string]$Exe, [string]$Display, [string]$Description) {
     $binPath = "`"$Exe`""
     if (Get-ServiceOrNull $Name) {
@@ -184,8 +216,23 @@ function Set-ProtectedAcl([string]$Path, [string[]]$Grants) {
 Write-Host 'صَارِم (Sarim) installer' -ForegroundColor Green
 if (-not [Environment]::Is64BitOperatingSystem) { throw 'Sarim requires 64-bit Windows.' }
 $Executables = 'Sarim.Service.exe', 'Sarim.Guardian.exe', 'Sarim.UI.exe'
+
+if ($StopOnly) {
+    # Installer mode: the caller (Sarim-Setup.exe) has already confirmed that no strict lock blocks this.
+    Write-Step 'Stopping Sarim before its files are replaced'
+    Stop-SarimService $GuardianName   # Guardian first, so it can't restart the service
+    Stop-SarimService $ServiceName
+    Close-SarimApp
+    Write-Host '   Sarim is stopped.'
+    exit 0
+}
+
 $FromPackage = $PackageDir -and -not $PackageOnly
-if ($FromPackage) {
+if ($SkipCopy) {
+    foreach ($exe in $Executables) {
+        if (-not (Test-Path (Join-Path $InstallDir $exe))) { throw "$exe not found in $InstallDir (-SkipCopy expects the files to be installed already)." }
+    }
+} elseif ($FromPackage) {
     $PackageDir = (Resolve-Path $PackageDir).Path
     foreach ($exe in $Executables) {
         if (-not (Test-Path (Join-Path $PackageDir $exe))) { throw "$exe not found in $PackageDir. Build the package with -PackageOnly first." }
@@ -257,35 +304,40 @@ if (Test-Path $lockState) {
 }
 
 try {
-    # ------------------------------------------------------------ 1. publish (or use the given package)
-    if ($FromPackage) {
-        Write-Step "Installing from package $PackageDir"
-        $Layout = $PackageDir
+    if ($SkipCopy) {
+        # Installer mode: Sarim-Setup.exe stopped the services (-StopOnly) and copied the files itself.
+        Write-Step "Securing the files Setup installed in $InstallDir"
+        if ((Get-Item $InstallDir -Force).Attributes -band [IO.FileAttributes]::ReparsePoint) { throw "$InstallDir is a link; refusing to secure it." }
+        Set-ProtectedAcl $InstallDir @("${SidSystem}:(OI)(CI)F", "${SidAdmins}:(OI)(CI)F", "${SidUsers}:(OI)(CI)RX")
     } else {
-        Write-Step 'Publishing self-contained win-x64 Release builds'
-        $Layout = Join-Path $Stage 'layout'
-        New-SarimLayout $Layout
+        # ------------------------------------------------------------ 1. publish (or use the given package)
+        if ($FromPackage) {
+            Write-Step "Installing from package $PackageDir"
+            $Layout = $PackageDir
+        } else {
+            Write-Step 'Publishing self-contained win-x64 Release builds'
+            $Layout = Join-Path $Stage 'layout'
+            New-SarimLayout $Layout
+        }
+
+        # ------------------------------------------------------------ 2. stop existing install (upgrade)
+        Write-Step 'Stopping any existing Sarim services'
+        Stop-SarimService $GuardianName   # Guardian first, so it can't restart the service
+        Stop-SarimService $ServiceName
+        Close-SarimApp
+
+        # ------------------------------------------------------------ 3. install binaries + lock down Program Files
+        Write-Step "Installing to $InstallDir"
+        if (Test-Path $InstallDir) {
+            if ((Get-Item $InstallDir -Force).Attributes -band [IO.FileAttributes]::ReparsePoint) { throw "$InstallDir is a link; refusing to install into it." }
+            Get-ChildItem $InstallDir -Force | Remove-Item -Recurse -Force
+        } else {
+            New-Item -ItemType Directory -Path $InstallDir | Out-Null
+        }
+        Set-ProtectedAcl $InstallDir @("${SidSystem}:(OI)(CI)F", "${SidAdmins}:(OI)(CI)F", "${SidUsers}:(OI)(CI)RX")
+
+        Copy-Item -Path (Join-Path $Layout '*') -Destination $InstallDir -Recurse -Force
     }
-
-    # ------------------------------------------------------------ 2. stop existing install (upgrade)
-    Write-Step 'Stopping any existing Sarim services'
-    Stop-SarimService $GuardianName   # Guardian first, so it can't restart the service
-    Stop-SarimService $ServiceName
-    Get-Process -Name 'Sarim.UI' -ErrorAction SilentlyContinue |
-        Where-Object { $_.Path -and $_.Path.StartsWith($InstallDir, [StringComparison]::OrdinalIgnoreCase) } |
-        ForEach-Object { Write-Host "   closing Sarim app (PID $($_.Id))"; Stop-Process -Id $_.Id -Force }
-
-    # ------------------------------------------------------------ 3. install binaries + lock down Program Files
-    Write-Step "Installing to $InstallDir"
-    if (Test-Path $InstallDir) {
-        if ((Get-Item $InstallDir -Force).Attributes -band [IO.FileAttributes]::ReparsePoint) { throw "$InstallDir is a link; refusing to install into it." }
-        Get-ChildItem $InstallDir -Force | Remove-Item -Recurse -Force
-    } else {
-        New-Item -ItemType Directory -Path $InstallDir | Out-Null
-    }
-    Set-ProtectedAcl $InstallDir @("${SidSystem}:(OI)(CI)F", "${SidAdmins}:(OI)(CI)F", "${SidUsers}:(OI)(CI)RX")
-
-    Copy-Item -Path (Join-Path $Layout '*') -Destination $InstallDir -Recurse -Force
     # Copied files inherit the folder ACL; reset anything that kept explicit entries.
     Invoke-Native 'icacls.exe' @((Join-Path $InstallDir '*'), '/reset', '/T', '/C', '/Q')
 

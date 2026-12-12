@@ -8,6 +8,55 @@ The UI is Arabic-first (English is available in Settings). The same name is used
 executables (`Sarim.*.exe`), the service names (`Sarim`, `SarimGuardian`), the pipe `Sarim_IPC_Pipe` and the
 data folder `%ProgramData%\Sarim`.
 
+## Download and install
+
+1. Download `Sarim-Setup-<version>.exe` and `SHA256SUMS.txt` from the project's **GitHub Releases** page.
+2. Check the download (optional but recommended), in PowerShell in the download folder:
+   ```powershell
+   (Get-FileHash .\Sarim-Setup-0.4.0.exe -Algorithm SHA256).Hash.ToLower()   # compare with SHA256SUMS.txt
+   ```
+3. Run it and accept the administrator prompt. Setup speaks Arabic on Arabic Windows and English elsewhere.
+   It installs to `C:\Program Files\Sarim`, registers both services, creates the Start Menu shortcut
+   **صَارِم (Sarim)** and secures `C:\ProgramData\Sarim`. Then load the browser extension (see
+   [Load and lock the browser extension](#load-and-lock-the-browser-extension)).
+4. **Upgrade** by running a newer `Sarim-Setup-<version>.exe`. Blocklists, schedules, settings and the pairing key in
+   `C:\ProgramData\Sarim` are kept.
+5. **Uninstall** from **Settings → Apps → Installed apps → صَارِم (Sarim)**. Setup restores Task Manager, the browser
+   DoH policies, the extension token policy and the `hosts` file, then asks whether to keep your data.
+
+**Strict locks protect the installer too.** While a strict lock is enforcing, both upgrading and uninstalling refuse
+to start, before anything is stopped or removed. `/FORCE` overrides that for development or recovery, and so does
+`C:\ProgramData\Sarim\DEV_BYPASS.flag`.
+
+### Silent install (IT, scripts, winget)
+
+```powershell
+Sarim-Setup-0.4.0.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART            # install or upgrade
+& "C:\Program Files\Sarim\unins000.exe" /VERYSILENT /SUPPRESSMSGBOXES /NORESTART   # uninstall, keeps data
+& "C:\Program Files\Sarim\unins000.exe" /VERYSILENT /SUPPRESSMSGBOXES /PURGEDATA   # uninstall and delete data
+```
+
+| Exit code | Meaning |
+|---|---|
+| 0 | Success |
+| 1 | Refused at startup: a strict lock is active, or the lock check failed. Uninstall: refused or cleanup failed, nothing removed |
+| 7 | Refused in *Preparing to install*: a lock started meanwhile, or the services couldn't be stopped |
+| 10 | Files installed, but registering or starting the services failed |
+
+Other codes are Inno Setup's own. Setup writes its log to `%TEMP%\Setup Log *.txt` and the scripts' output to
+`%TEMP%\Sarim-Setup-scripts.log`.
+
+### winget
+
+Not published yet. Once the manifest is accepted into `microsoft/winget-pkgs` (see
+[installer/WINGET.md](installer/WINGET.md)):
+
+```powershell
+winget install --id <Publisher>.Sarim -e        # placeholder id
+winget upgrade --id <Publisher>.Sarim -e
+winget uninstall --id <Publisher>.Sarim -e
+```
+
 ## Architecture
 
 | Component | Runs as | What it does |
@@ -167,3 +216,33 @@ cd tests\Sarim.Extension.Tests; npm test; npm run e2e   # extension unit and end
 
 `dotnet run --project src\Sarim.Service` uses `src\Sarim.Service\dev-data\`, including a copy of the hosts
 file, so development never touches the real `hosts` file or `%ProgramData%`. See [CLAUDE.md](CLAUDE.md) for the spec.
+
+### Build the installer
+
+Needs the .NET 10 SDK and Inno Setup 6.3 or newer (`winget install -e --id JRSoftware.InnoSetup`). No admin rights,
+and nothing is installed on the build machine:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\build-installer.ps1             # version from Sarim.UI.csproj
+powershell -ExecutionPolicy Bypass -File .\scripts\build-installer.ps1 -Version 0.4.0
+```
+
+It runs `install-service.ps1 -PackageOnly` (→ `artifacts\Sarim-package`), compiles `installer\Sarim.iss` into
+`artifacts\Sarim-Setup-<version>.exe` and writes `artifacts\SHA256SUMS.txt`. Setup itself only copies files: it
+calls `install-service.ps1 -StopOnly` / `-SkipCopy` and `uninstall-service.ps1 -CheckLockOnly` / `-KeepInstallDir`
+for everything else, so the manual scripts and the installer share one implementation. The Arabic wizard text is
+vendored in `installer\Languages\Arabic.isl`, so builds don't depend on which translations Inno Setup ships.
+`AppId` in `Sarim.iss` must never change: upgrades and winget find the installed app by it.
+
+### Release
+
+Bump `<Version>` in `src\Sarim.UI\Sarim.UI.csproj`, commit, then push a matching tag:
+
+```powershell
+git tag v0.4.0
+git push origin v0.4.0
+```
+
+`.github/workflows/release.yml` checks that the tag matches `<Version>`, runs `dotnet test -c Release`, builds the
+installer and publishes a GitHub Release with `Sarim-Setup-<version>.exe` and `SHA256SUMS.txt`. Running it by hand
+(**Actions → Release → Run workflow**) creates a draft release for the current `<Version>` instead.

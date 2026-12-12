@@ -1,0 +1,113 @@
+name: Release
+
+# Builds Sarim-Setup-<version>.exe and publishes it with SHA256SUMS.txt.
+#   push a tag vX.Y.Z   -> it must equal <Version> in src/Sarim.UI/Sarim.UI.csproj; publishes a release
+#   workflow_dispatch   -> builds the current <Version> and creates (or updates) a DRAFT release v<Version>
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Validate the version
+        id: version
+        shell: pwsh
+        run: |
+          $xml = New-Object Xml.XmlDocument
+          $xml.Load((Join-Path $PWD 'src/Sarim.UI/Sarim.UI.csproj'))
+          $project = $xml.SelectSingleNode('/Project/PropertyGroup/Version').InnerText.Trim()
+          if ($project -notmatch '^\d+\.\d+\.\d+$') { throw "<Version>$project</Version> in Sarim.UI.csproj must be X.Y.Z." }
+          if ($env:GITHUB_REF_TYPE -eq 'tag') {
+            $tag = $env:GITHUB_REF_NAME
+            if ($tag -notmatch '^v(\d+\.\d+\.\d+)$') { throw "Tag '$tag' must look like vX.Y.Z." }
+            if ($Matches[1] -ne $project) { throw "Tag $tag does not match <Version>$project</Version> in src/Sarim.UI/Sarim.UI.csproj." }
+            $draft = 'false'
+          } else {
+            $draft = 'true'
+          }
+          Write-Host "Version $project (draft: $draft)"
+          "version=$project" >> $env:GITHUB_OUTPUT
+          "draft=$draft"     >> $env:GITHUB_OUTPUT
+
+      - name: Set up .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Test (Release)
+        shell: pwsh
+        run: dotnet test Sarim.sln -c Release --nologo
+
+      - name: Locate or install Inno Setup
+        shell: pwsh
+        run: |
+          $iscc = $null
+          $cmd = Get-Command iscc.exe -ErrorAction SilentlyContinue
+          if ($cmd) { $iscc = $cmd.Source }
+          foreach ($c in "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe", "$env:ProgramFiles\Inno Setup 6\ISCC.exe") {
+            if (-not $iscc -and (Test-Path $c)) { $iscc = $c }
+          }
+          if (-not $iscc) {
+            Write-Host 'Inno Setup not found; installing it with Chocolatey.'
+            choco install innosetup -y --no-progress
+            if ($LASTEXITCODE -ne 0) { throw "choco install innosetup failed ($LASTEXITCODE)." }
+            $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+            if (-not (Test-Path $iscc)) { throw "ISCC.exe not found after installing Inno Setup." }
+          }
+          Write-Host "Using $iscc ($((Get-Item $iscc).VersionInfo.ProductVersion))"
+          "ISCC=$iscc" >> $env:GITHUB_ENV
+
+      - name: Build the installer
+        shell: powershell   # Windows PowerShell 5.1, as on users' machines
+        run: >-
+          .\scripts\build-installer.ps1
+          -Version ${{ steps.version.outputs.version }}
+          -AppUrl "${{ github.server_url }}/${{ github.repository }}"
+
+      - name: Show checksums
+        shell: pwsh
+        run: Get-Content artifacts/SHA256SUMS.txt
+
+      - name: Keep the build as a workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Sarim-Setup-${{ steps.version.outputs.version }}
+          path: |
+            artifacts/Sarim-Setup-${{ steps.version.outputs.version }}.exe
+            artifacts/SHA256SUMS.txt
+          if-no-files-found: error
+
+      - name: Publish the GitHub Release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+          DRAFT: ${{ steps.version.outputs.draft }}
+        run: |
+          $tag   = "v$env:VERSION"
+          $files = @("artifacts/Sarim-Setup-$env:VERSION.exe", 'artifacts/SHA256SUMS.txt')
+          gh release view $tag *> $null
+          if ($LASTEXITCODE -eq 0) {
+            Write-Host "Release $tag exists; replacing its assets."
+            gh release upload $tag @files --clobber
+          } else {
+            $create = @($tag) + $files + @('--title', "صَارِم (Sarim) $env:VERSION", '--generate-notes')
+            if ($env:DRAFT -eq 'true') { $create += @('--draft', '--target', $env:GITHUB_SHA) } else { $create += '--verify-tag' }
+            gh release create @create
+          }
+          if ($LASTEXITCODE -ne 0) { throw "gh release failed ($LASTEXITCODE)." }
