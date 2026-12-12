@@ -13,7 +13,7 @@ namespace FocusGuard.Service.Workers;
 /// On shutdown, blocks are cleaned up only if no lock is enforcing (otherwise they stay: fail closed).
 /// </summary>
 public sealed class EnforcementWorker(EnforcementEngine engine, HostsFileManager hosts, DohPolicyManager doh,
-    ISystemEnvironmentGuard guard, LogRepository logs, ISystemClock clock, ILogger<EnforcementWorker> logger) : BackgroundService
+    SettingsRepository settings, ISystemEnvironmentGuard guard, LogRepository logs, ISystemClock clock, ILogger<EnforcementWorker> logger) : BackgroundService
 {
     private const long IntegrityIntervalMs = 3_000;
 
@@ -76,7 +76,7 @@ public sealed class EnforcementWorker(EnforcementEngine engine, HostsFileManager
             _appliedDomains = domains;
 
         var webBlockActive = basicAllowed && snapshot.Rules.WebBlockActive;
-        if (webBlockActive)
+        if (webBlockActive && (await settings.GetAsync(ct)).DohEnforcementEnabled)
         {
             var wasApplied = doh.IsApplied;
             var repaired = false;

@@ -8,7 +8,7 @@ namespace FocusGuard.Core.Data;
 /// </summary>
 public sealed class FocusGuardDatabase
 {
-    public const int SchemaVersion = 1;
+    public const int SchemaVersion = 2;
 
     private readonly string _connectionString;
 
@@ -40,7 +40,10 @@ public sealed class FocusGuardDatabase
             return;
 
         await using var tx = (SqliteTransaction)await conn.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
-        await conn.ExecuteAsync(SchemaV1, cancellationToken, tx).ConfigureAwait(false);
+        if (version < 1)
+            await conn.ExecuteAsync(SchemaV1, cancellationToken, tx).ConfigureAwait(false);
+        if (version < 2)
+            await conn.ExecuteAsync(SchemaV2, cancellationToken, tx).ConfigureAwait(false);
         await conn.ExecuteAsync($"PRAGMA user_version = {SchemaVersion};", cancellationToken, tx).ConfigureAwait(false);
         await tx.CommitAsync(cancellationToken).ConfigureAwait(false);
     }
@@ -119,5 +122,13 @@ public sealed class FocusGuardDatabase
         );
         CREATE INDEX IF NOT EXISTS ix_logs_kind_time ON logs(kind, timestamp_utc);
         CREATE INDEX IF NOT EXISTS ix_logs_time ON logs(timestamp_utc);
+        """;
+
+    /// <summary>v2: machine-wide service settings (see <see cref="SettingsRepository"/>).</summary>
+    private const string SchemaV2 = """
+        CREATE TABLE IF NOT EXISTS settings (
+            key    TEXT PRIMARY KEY,
+            value  TEXT NOT NULL
+        );
         """;
 }

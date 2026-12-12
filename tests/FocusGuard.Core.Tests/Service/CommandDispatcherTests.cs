@@ -27,7 +27,7 @@ public class CommandDispatcherTests : DatabaseTestBase
         var engine = new EnforcementEngine(lists, schedules, locks, logs, _clock, TimeZoneInfo.Utc,
             NullLogger<EnforcementEngine>.Instance);
         _heartbeats = new HeartbeatTracker(_clock);
-        _dispatcher = new CommandDispatcher(lists, schedules, locks, logs, engine, _clock, _guard,
+        _dispatcher = new CommandDispatcher(lists, schedules, locks, logs, new SettingsRepository(Db), engine, _clock, _guard,
             new UnlockChallengeStore(_clock), _heartbeats, TimeZoneInfo.Utc, NullLogger<CommandDispatcher>.Instance);
     }
 
@@ -219,5 +219,46 @@ public class CommandDispatcherTests : DatabaseTestBase
         var response = await Send(IpcCommands.SaveSchedule, schedule with { Enabled = false });
 
         Assert.Equal(IpcErrorCodes.LockActive, response.ErrorCode);
+    }
+
+    [Fact]
+    public async Task Settings_get_returns_defaults()
+    {
+        var settings = (await Send(IpcCommands.GetSettings)).GetPayload<ServiceSettings>()!;
+
+        Assert.True(settings.DohEnforcementEnabled);
+    }
+
+    [Fact]
+    public async Task Settings_set_persists_when_unlocked()
+    {
+        var response = await Send(IpcCommands.SaveSettings, new ServiceSettings { DohEnforcementEnabled = false });
+
+        Assert.True(response.Success, response.Error);
+        Assert.False((await Send(IpcCommands.GetSettings)).GetPayload<ServiceSettings>()!.DohEnforcementEnabled);
+    }
+
+    [Fact]
+    public async Task Turning_doh_enforcement_off_is_refused_while_a_lock_enforces()
+    {
+        var list = await NewListWithRule();
+        await LockList(list.Id);
+
+        var response = await Send(IpcCommands.SaveSettings, new ServiceSettings { DohEnforcementEnabled = false });
+
+        Assert.Equal(IpcErrorCodes.LockActive, response.ErrorCode);
+        Assert.True((await Send(IpcCommands.GetSettings)).GetPayload<ServiceSettings>()!.DohEnforcementEnabled);
+    }
+
+    [Fact]
+    public async Task Turning_doh_enforcement_on_is_allowed_while_a_lock_enforces()
+    {
+        await Send(IpcCommands.SaveSettings, new ServiceSettings { DohEnforcementEnabled = false });
+        var list = await NewListWithRule();
+        await LockList(list.Id);
+
+        var response = await Send(IpcCommands.SaveSettings, new ServiceSettings { DohEnforcementEnabled = true });
+
+        Assert.True(response.Success, response.Error);
     }
 }

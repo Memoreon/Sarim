@@ -1,0 +1,121 @@
+<ui:FluentWindow
+    x:Class="FocusGuard.UI.Views.MainWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+    xmlns:tray="http://schemas.lepo.co/wpfui/2022/xaml/tray"
+    xmlns:pages="clr-namespace:FocusGuard.UI.Views.Pages"
+    xmlns:services="clr-namespace:FocusGuard.UI.Services"
+    x:Name="Root"
+    Title="FocusGuard"
+    Width="1180"
+    Height="800"
+    MinWidth="920"
+    MinHeight="620"
+    d:DataContext="{d:DesignInstance Type=services:StatusMonitor}"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    mc:Ignorable="d"
+    ExtendsContentIntoTitleBar="True"
+    WindowBackdropType="Mica"
+    WindowCornerPreference="Round"
+    WindowStartupLocation="CenterScreen"
+    Icon="pack://application:,,,/Assets/focusguard.png">
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <ui:TitleBar
+            x:Name="TitleBar"
+            Grid.Row="0"
+            Title="FocusGuard"
+            CloseWindowByDoubleClickOnIcon="False">
+            <ui:TitleBar.Icon>
+                <ui:ImageIcon Source="pack://application:,,,/Assets/focusguard.png" />
+            </ui:TitleBar.Icon>
+        </ui:TitleBar>
+
+        <ui:NavigationView
+            x:Name="RootNavigation"
+            Grid.Row="1"
+            IsBackButtonVisible="Collapsed"
+            IsPaneToggleVisible="False"
+            OpenPaneLength="232"
+            PaneDisplayMode="Left"
+            TitleBar="{Binding ElementName=TitleBar, Mode=OneWay}">
+
+            <ui:NavigationView.MenuItems>
+                <ui:NavigationViewItem
+                    Content="Dashboard"
+                    Icon="{ui:SymbolIcon Gauge24}"
+                    TargetPageType="{x:Type pages:DashboardPage}" />
+                <ui:NavigationViewItem
+                    Content="Blocklists"
+                    Icon="{ui:SymbolIcon ShieldTask24}"
+                    TargetPageType="{x:Type pages:BlocklistsPage}" />
+                <ui:NavigationViewItem
+                    Content="Schedules"
+                    Icon="{ui:SymbolIcon CalendarLtr24}"
+                    TargetPageType="{x:Type pages:SchedulesPage}" />
+                <ui:NavigationViewItem
+                    Content="Strict locks"
+                    Icon="{ui:SymbolIcon LockClosed24}"
+                    TargetPageType="{x:Type pages:LocksPage}" />
+            </ui:NavigationView.MenuItems>
+
+            <ui:NavigationView.FooterMenuItems>
+                <ui:NavigationViewItem
+                    Content="Settings"
+                    Icon="{ui:SymbolIcon Settings24}"
+                    TargetPageType="{x:Type pages:SettingsPage}" />
+            </ui:NavigationView.FooterMenuItems>
+
+            <ui:NavigationView.PaneFooter>
+                <!-- Connection state stays visible on every page. -->
+                <StackPanel Margin="16,8,16,14" Orientation="Horizontal">
+                    <Ellipse
+                        x:Name="ConnectionDot"
+                        Width="8"
+                        Height="8"
+                        Margin="0,0,10,0"
+                        VerticalAlignment="Center"
+                        Fill="{DynamicResource FgPineBrush}" />
+                    <TextBlock
+                        x:Name="ConnectionText"
+                        VerticalAlignment="Center"
+                        Style="{StaticResource Caption}"
+                        Text="Connecting…" />
+                </StackPanel>
+            </ui:NavigationView.PaneFooter>
+
+            <ui:NavigationView.ContentOverlay>
+                <Grid>
+                    <ui:SnackbarPresenter x:Name="SnackbarPresenter" VerticalAlignment="Bottom" />
+                </Grid>
+            </ui:NavigationView.ContentOverlay>
+        </ui:NavigationView>
+
+        <ui:ContentDialogHost x:Name="DialogHost" Grid.Row="0" Grid.RowSpan="2" />
+
+        <tray:NotifyIcon
+            x:Name="TrayIcon"
+            Grid.Row="0"
+            FocusOnLeftClick="True"
+            Icon="pack://application:,,,/Assets/tray-ready.png"
+            LeftClick="OnTrayLeftClick"
+            MenuOnRightClick="True"
+            TooltipText="FocusGuard">
+            <tray:NotifyIcon.Menu>
+                <ContextMenu>
+                    <MenuItem Click="OnTrayOpen" Header="Open FocusGuard" />
+                    <MenuItem Click="OnTrayLocks" Header="Strict locks" />
+                    <Separator />
+                    <MenuItem x:Name="TrayQuit" Click="OnTrayQuit" Header="Quit" />
+                </ContextMenu>
+            </tray:NotifyIcon.Menu>
+        </tray:NotifyIcon>
+    </Grid>
+</ui:FluentWindow>

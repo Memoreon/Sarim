@@ -52,6 +52,7 @@ public static class ServiceSetup
         services.AddSingleton<ScheduleRepository>();
         services.AddSingleton<LockRepository>();
         services.AddSingleton<LogRepository>();
+        services.AddSingleton<SettingsRepository>();
 
         services.AddSingleton<EnforcementEngine>();
         services.AddSingleton<IEnforcementSnapshotProvider>(sp => sp.GetRequiredService<EnforcementEngine>());

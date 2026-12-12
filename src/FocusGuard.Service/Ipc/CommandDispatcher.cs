@@ -22,7 +22,7 @@ public interface IIpcRequestHandler
 /// (create list, add rule, enable, new lock) is always allowed.
 /// </summary>
 public sealed class CommandDispatcher(BlockListRepository blockLists, ScheduleRepository schedules, LockRepository locks,
-    LogRepository logs, EnforcementEngine engine, ISystemClock clock, ISystemEnvironmentGuard guard,
+    LogRepository logs, SettingsRepository settings, EnforcementEngine engine, ISystemClock clock, ISystemEnvironmentGuard guard,
     UnlockChallengeStore challenges, HeartbeatTracker heartbeats, TimeZoneInfo timeZone, ILogger<CommandDispatcher> logger) : IIpcRequestHandler
 {
     private static readonly TimeSpan MaxLockDuration = TimeSpan.FromDays(366);
@@ -52,6 +52,8 @@ public sealed class CommandDispatcher(BlockListRepository blockLists, ScheduleRe
                 IpcCommands.SubmitUnlockChallenge => await SubmitChallengeAsync(id, Payload<SubmitUnlockRequest>(request), cancellationToken),
                 IpcCommands.RemoveLock => await RemoveLockAsync(id, Payload<IdRequest>(request), cancellationToken),
                 IpcCommands.GetLogs => IpcResponse.Ok(id, await logs.GetRecentAsync(request.GetPayload<GetLogsRequest>()?.Limit ?? 100, cancellationToken)),
+                IpcCommands.GetSettings => IpcResponse.Ok(id, await settings.GetAsync(cancellationToken)),
+                IpcCommands.SaveSettings => await SaveSettingsAsync(id, Payload<ServiceSettings>(request), cancellationToken),
                 _ => IpcResponse.Fail(id, IpcErrorCodes.UnknownCommand, $"Unknown command '{request.Command}'."),
             };
         }
@@ -258,6 +260,23 @@ public sealed class CommandDispatcher(BlockListRepository blockLists, ScheduleRe
         await locks.UpdateAsync(lck with { Status = LockStatus.UnlockedEarly, EndedUtc = clock.UtcNow }, ct);
         await LogSystemAsync($"Lock {lck.Id} removed while not enforcing.", ct);
         await engine.RefreshAsync(ct);
+        return IpcResponse.Ok(id);
+    }
+
+    private async Task<IpcResponse> SaveSettingsAsync(Guid id, ServiceSettings next, CancellationToken ct)
+    {
+        var current = await settings.GetAsync(ct);
+        var loosens = current.DohEnforcementEnabled && !next.DohEnforcementEnabled;
+        if (loosens && (await engine.RefreshAsync(ct)).AnyLockEnforcing)
+            return IpcResponse.Fail(id, IpcErrorCodes.LockActive, "DNS-over-HTTPS enforcement can't be turned off while a lock is active.");
+
+        await settings.SaveAsync(next, ct);
+        if (current != next)
+            await logs.AddAsync(new LogEntry
+            {
+                Kind = LogKind.System, Category = "settings", TimestampUtc = clock.UtcNow,
+                Detail = $"DNS-over-HTTPS enforcement {(next.DohEnforcementEnabled ? "enabled" : "disabled")}.",
+            }, ct);
         return IpcResponse.Ok(id);
     }
 

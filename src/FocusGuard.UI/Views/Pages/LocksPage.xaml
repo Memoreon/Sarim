@@ -1,0 +1,75 @@
+<Page
+    x:Class="FocusGuard.UI.Views.Pages.LocksPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+    xmlns:vm="clr-namespace:FocusGuard.UI.ViewModels"
+    d:DataContext="{d:DesignInstance Type=vm:LocksViewModel}"
+    mc:Ignorable="d"
+    Foreground="{DynamicResource TextFillColorPrimaryBrush}"
+    Title="Strict locks">
+
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Style="{StaticResource PageColumn}">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel>
+                    <TextBlock Style="{StaticResource PageTitle}" Text="Strict locks" />
+                    <TextBlock Style="{StaticResource PageLead}"
+                               Text="A lock keeps a blocklist blocking and stops anyone, including you, from editing, pausing or deleting it until the lock ends." />
+                </StackPanel>
+                <ui:Button Grid.Column="1" VerticalAlignment="Top" Appearance="Primary"
+                           Command="{Binding NewLockCommand}" Content="New lock…" Icon="{ui:SymbolIcon LockClosed24}" />
+            </Grid>
+
+            <TextBlock Style="{StaticResource SectionTitle}" Text="Active" />
+            <TextBlock Style="{StaticResource Caption}" FontSize="13" Text="No locks are active."
+                       Visibility="{Binding HasLocks, Converter={StaticResource BoolToCollapsed}}" />
+
+            <ItemsControl ItemsSource="{Binding Locks}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate DataType="{x:Type vm:LockItemViewModel}">
+                        <StackPanel>
+                            <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource LockRowTemplate}" />
+                            <StackPanel Margin="19,-2,0,12" Orientation="Horizontal">
+                                <ui:Button Command="{Binding DataContext.UnlockWithTextCommand, RelativeSource={RelativeSource AncestorType=Page}}"
+                                           CommandParameter="{Binding}" Content="Type the unlock text…" Icon="{ui:SymbolIcon Keyboard24}"
+                                           Visibility="{Binding CanUnlockWithText, Converter={StaticResource BoolToVisible}}" />
+                                <ui:Button Command="{Binding DataContext.RemoveLockCommand, RelativeSource={RelativeSource AncestorType=Page}}"
+                                           CommandParameter="{Binding}" Content="Remove" Icon="{ui:SymbolIcon Delete24}"
+                                           Visibility="{Binding CanRemove, Converter={StaticResource BoolToVisible}}" />
+                            </StackPanel>
+                        </StackPanel>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+
+            <TextBlock Style="{StaticResource SectionTitle}" Text="Kinds of lock" />
+            <UniformGrid Columns="3">
+                <StackPanel Margin="0,0,16,0">
+                    <ui:SymbolIcon HorizontalAlignment="Left" FontSize="22" Foreground="{DynamicResource FgPineBrush}" Symbol="Timer24" />
+                    <TextBlock Margin="0,8,0,4" FontWeight="SemiBold" Text="Timer" />
+                    <TextBlock Style="{StaticResource Caption}" FontSize="13"
+                               Text="Ends at a set time. Restarting the PC or changing the clock doesn't shorten it." />
+                </StackPanel>
+                <StackPanel Margin="8,0,8,0">
+                    <ui:SymbolIcon HorizontalAlignment="Left" FontSize="22" Foreground="{DynamicResource FgPineBrush}" Symbol="Keyboard24" />
+                    <TextBlock Margin="0,8,0,4" FontWeight="SemiBold" Text="Random text" />
+                    <TextBlock Style="{StaticResource Caption}" FontSize="13"
+                               Text="Ends early only if you type a 50-character random code by hand. Enough friction to make you think twice." />
+                </StackPanel>
+                <StackPanel Margin="16,0,0,0">
+                    <ui:SymbolIcon HorizontalAlignment="Left" FontSize="22" Foreground="{DynamicResource FgPineBrush}" Symbol="ArrowClockwise24" />
+                    <TextBlock Margin="0,8,0,4" FontWeight="SemiBold" Text="Until restart" />
+                    <TextBlock Style="{StaticResource Caption}" FontSize="13"
+                               Text="Stays on until Windows restarts. Good for the rest of a working day." />
+                </StackPanel>
+            </UniformGrid>
+        </StackPanel>
+    </ScrollViewer>
+</Page>

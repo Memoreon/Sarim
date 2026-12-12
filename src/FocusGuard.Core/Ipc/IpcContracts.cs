@@ -26,6 +26,9 @@ public static class IpcCommands
     public const string RemoveLock = "locks.remove";                // IdRequest (only when not enforcing)
 
     public const string GetLogs = "logs.list";                      // GetLogsRequest -> LogEntry[]
+
+    public const string GetSettings = "settings.get";               // -> ServiceSettings
+    public const string SaveSettings = "settings.save";             // ServiceSettings (loosening refused while locked)
 }
 
 public static class IpcErrorCodes
