@@ -17,6 +17,30 @@ public partial class ProcessPickerWindow : FluentWindow
     {
         InitializeComponent();
         Loaded += async (_, _) => await LoadAsync();
+
+        // Ctrl+F jumps to the search box, as in any Windows list.
+        InputBindings.Add(new KeyBinding(new FocusSearchCommand(this), Key.F, ModifierKeys.Control));
+    }
+
+    /// <summary>Down arrow from the search box moves into the results, keeping Enter = add for the selection.</summary>
+    private void OnSearchKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Down || ProcessList.Items.Count == 0) return;
+        if (ProcessList.SelectedIndex < 0) ProcessList.SelectedIndex = 0;
+        ProcessList.UpdateLayout();
+        (ProcessList.ItemContainerGenerator.ContainerFromIndex(ProcessList.SelectedIndex) as UIElement)?.Focus();
+        e.Handled = true;
+    }
+
+    private sealed class FocusSearchCommand(ProcessPickerWindow window) : ICommand
+    {
+        public event EventHandler? CanExecuteChanged { add { } remove { } }
+        public bool CanExecute(object? parameter) => true;
+        public void Execute(object? parameter)
+        {
+            window.Search.Focus();
+            window.Search.SelectAll();
+        }
     }
 
     public PickedApp? Result { get; private set; }

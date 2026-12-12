@@ -4,6 +4,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
     xmlns:services="clr-namespace:FocusGuard.UI.Services"
+    xmlns:behaviors="clr-namespace:FocusGuard.UI.Behaviors"
     Foreground="{DynamicResource TextFillColorPrimaryBrush}"
     Background="{DynamicResource ApplicationBackgroundBrush}"
     FontFamily="{DynamicResource AppArabicFont}"
@@ -38,7 +39,7 @@
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
                 <ui:TextBox x:Name="Search" AutomationProperties.Name="{DynamicResource Pick.SearchA11y}" Icon="{ui:SymbolIcon Search24}"
-                            PlaceholderText="{DynamicResource Pick.Search}" TextChanged="OnSearchChanged" />
+                            PlaceholderText="{DynamicResource Pick.Search}" TextChanged="OnSearchChanged" PreviewKeyDown="OnSearchKeyDown" />
                 <CheckBox x:Name="ShowBackground" Grid.Column="1" Margin="12,0,0,0" Content="{DynamicResource Pick.Background}"
                           Checked="OnFilterChanged" Unchecked="OnFilterChanged" />
                 <ui:Button Grid.Column="2" Margin="8,0,0,0" AutomationProperties.Name="{DynamicResource Pick.RefreshA11y}" Click="OnRefresh"
@@ -52,12 +53,12 @@
                     <!-- .exe names and paths are LTR islands; window titles keep their own natural direction. -->
                     <StackPanel Margin="4,6">
                         <StackPanel Orientation="Horizontal">
-                            <TextBlock Style="{StaticResource LtrToken}" FontWeight="SemiBold" Text="{Binding ExecutableName}" />
+                            <TextBlock Style="{StaticResource LtrToken}" FontWeight="SemiBold" Text="{Binding ExecutableName}" behaviors:CopyableText.IsEnabled="True" />
                             <TextBlock Margin="10,0,0,0" Style="{StaticResource Caption}" Text="{Binding WindowTitle}"
-                                       TextTrimming="CharacterEllipsis" MaxWidth="380" VerticalAlignment="Center" />
+                                       TextTrimming="CharacterEllipsis" MaxWidth="380" VerticalAlignment="Center" ToolTip="{Binding WindowTitle}" />
                         </StackPanel>
                         <TextBlock Style="{StaticResource LtrToken}" FontSize="12" Foreground="{DynamicResource TextFillColorTertiaryBrush}"
-                                   Text="{Binding Path}" ToolTip="{Binding Path}" />
+                                   Text="{Binding Path}" ToolTip="{Binding Path}" behaviors:CopyableText.IsEnabled="True" />
                     </StackPanel>
                 </DataTemplate>
             </ui:ListView.ItemTemplate>
@@ -77,8 +78,8 @@
                     <RadioButton x:Name="ByPath" Margin="0,4,0,0" Content="{DynamicResource Pick.ByPath}" GroupName="Match" />
                 </StackPanel>
                 <StackPanel Grid.Column="1" VerticalAlignment="Center" Orientation="Horizontal">
-                    <ui:Button MinWidth="88" Click="OnCancel" Content="{DynamicResource Common.Cancel}" />
-                    <ui:Button x:Name="AddButton" Margin="8,0,0,0" MinWidth="112" Appearance="Primary" Click="OnAdd" Content="{DynamicResource Pick.Add}" IsEnabled="False" />
+                    <ui:Button MinWidth="88" Click="OnCancel" Content="{DynamicResource Common.Cancel}" IsCancel="True" />
+                    <ui:Button x:Name="AddButton" Margin="8,0,0,0" MinWidth="112" Appearance="Primary" Click="OnAdd" Content="{DynamicResource Pick.Add}" IsEnabled="False" IsDefault="True" />
                 </StackPanel>
             </Grid>
         </Border>

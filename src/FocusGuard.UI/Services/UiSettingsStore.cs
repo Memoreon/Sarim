@@ -15,6 +15,9 @@ public sealed record UiSettings
 
     /// <summary>Light, Dark or System (the default).</summary>
     public FocusGuard.UI.Theme.AppearanceMode Appearance { get; init; } = FocusGuard.UI.Theme.AppearanceMode.System;
+
+    /// <summary>The main window's last restored bounds and maximized state; null until it has been shown once.</summary>
+    public FocusGuard.Core.Desktop.WindowPlacement? Window { get; init; }
 }
 
 /// <summary>Stores <see cref="UiSettings"/> as JSON in %LocalAppData%\FocusGuard\ui-settings.json.</summary>

@@ -6,13 +6,15 @@
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
     xmlns:services="clr-namespace:FocusGuard.UI.Services"
+    xmlns:behaviors="clr-namespace:FocusGuard.UI.Behaviors"
     xmlns:vm="clr-namespace:FocusGuard.UI.ViewModels"
     d:DataContext="{d:DesignInstance Type=vm:DashboardViewModel}"
     mc:Ignorable="d"
     FontFamily="{DynamicResource AppArabicFont}"
     FlowDirection="{Binding FlowDirection, Source={x:Static services:LocalizationService.Instance}}"
     Foreground="{DynamicResource TextFillColorPrimaryBrush}"
-    Title="{DynamicResource Nav.Dashboard}">
+    Title="{DynamicResource Nav.Dashboard}"
+    ScrollViewer.CanContentScroll="False">
 
     <Page.Resources>
         <!-- Session pill colours by state: tinted surface + dot/icon + label (never colour alone). -->
@@ -64,7 +66,7 @@
         </Style>
     </Page.Resources>
 
-    <ScrollViewer VerticalScrollBarVisibility="Auto">
+    <ScrollViewer behaviors:PageScrollHost.IsEnabled="True" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
         <StackPanel Style="{StaticResource PageColumn}">
 
             <!-- Hero: what's locked and for how long. Crimson only while a strict lock is enforcing. -->
@@ -245,6 +247,7 @@
                                 ItemsSource="{Binding BlockLists}"
                                 SelectedItem="{Binding PomodoroList}" />
                             <ui:NumberBox
+                                x:Name="MinutesBox"
                                 Grid.Row="1"
                                 Grid.Column="1"
                                 Width="132"

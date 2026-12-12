@@ -6,19 +6,24 @@
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
     xmlns:services="clr-namespace:FocusGuard.UI.Services"
+    xmlns:behaviors="clr-namespace:FocusGuard.UI.Behaviors"
     xmlns:vm="clr-namespace:FocusGuard.UI.ViewModels"
     d:DataContext="{d:DesignInstance Type=vm:BlocklistsViewModel}"
     mc:Ignorable="d"
     FontFamily="{DynamicResource AppArabicFont}"
     FlowDirection="{Binding FlowDirection, Source={x:Static services:LocalizationService.Instance}}"
     Foreground="{DynamicResource TextFillColorPrimaryBrush}"
-    Title="{DynamicResource Nav.Blocklists}">
+    Title="{DynamicResource Nav.Blocklists}"
+    ScrollViewer.CanContentScroll="False">
 
     <Page.Resources>
         <!-- A rule: its kind, then the value as an LTR island (domains, URL patterns, .exe names and paths). -->
         <DataTemplate x:Key="RuleRow" DataType="{x:Type vm:RuleItem}">
+            <!-- Delete on the focused row's remove button removes the rule (same command, same lock rules). -->
             <Border Margin="0,0,0,4" Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
-                    BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="8">
+                    BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="8"
+                    behaviors:KeyCommands.DeleteCommand="{Binding DataContext.RemoveRuleCommand, RelativeSource={RelativeSource AncestorType=Page}}"
+                    behaviors:KeyCommands.DeleteCommandParameter="{Binding}">
                 <Grid>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto" MinWidth="128" />
@@ -27,7 +32,8 @@
                     </Grid.ColumnDefinitions>
                     <TextBlock Margin="16,0,12,0" VerticalAlignment="Center" Style="{StaticResource Caption}" Text="{Binding Kind}" />
                     <TextBlock Grid.Column="1" Margin="0,12" VerticalAlignment="Center" Style="{StaticResource LtrToken}"
-                               Text="{Binding Value}" ToolTip="{Binding Value}" />
+                               Text="{Binding Value}" ToolTip="{Binding Value}"
+                               behaviors:CopyableText.IsEnabled="True" />
                     <ui:Button
                         Grid.Column="2"
                         Margin="8,4"
@@ -42,6 +48,12 @@
         </DataTemplate>
     </Page.Resources>
 
+    <!--
+        The page scrolls as a whole only when the window is shorter than MinHeight; otherwise it fills the window
+        and the list and editor panes scroll on their own (wheel chaining hands over at their ends).
+    -->
+    <ScrollViewer behaviors:PageScrollHost.IsEnabled="True" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+    <Grid MinHeight="560" Height="{Binding ViewportHeight, RelativeSource={RelativeSource AncestorType=ScrollViewer}}">
     <Grid Margin="40,28,40,24">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
@@ -75,7 +87,8 @@
                     <ui:Button Grid.Column="1" Margin="8,0,0,0" AutomationProperties.Name="{DynamicResource Lists.Create}"
                                Command="{Binding CreateListCommand}" Icon="{ui:SymbolIcon Add24}" ToolTip="{DynamicResource Lists.Create}" />
                 </Grid>
-                <ui:ListView ItemsSource="{Binding Lists}" SelectedItem="{Binding Selected}">
+                <ui:ListView ItemsSource="{Binding Lists}" SelectedItem="{Binding Selected}"
+                             behaviors:KeyCommands.DeleteCommand="{Binding DeleteListCommand}">
                     <ui:ListView.ItemTemplate>
                         <DataTemplate DataType="{x:Type vm:BlockListItem}">
                             <Grid Margin="4,8">
@@ -84,7 +97,7 @@
                                     <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
                                 <StackPanel>
-                                    <TextBlock FontSize="15" FontWeight="SemiBold" Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                                    <TextBlock FontSize="15" FontWeight="SemiBold" Text="{Binding Name}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Name}" />
                                     <TextBlock Style="{StaticResource Caption}" Text="{Binding Summary}" />
                                 </StackPanel>
                                 <ui:SymbolIcon Grid.Column="1" Margin="8,0,0,0" FlowDirection="LeftToRight" Foreground="{DynamicResource StrictLockBrush}"
@@ -225,4 +238,6 @@
             </Grid>
         </Grid>
     </Grid>
+    </Grid>
+    </ScrollViewer>
 </Page>

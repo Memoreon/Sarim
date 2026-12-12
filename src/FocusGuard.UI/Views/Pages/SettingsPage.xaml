@@ -6,13 +6,15 @@
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
     xmlns:services="clr-namespace:FocusGuard.UI.Services"
+    xmlns:behaviors="clr-namespace:FocusGuard.UI.Behaviors"
     xmlns:vm="clr-namespace:FocusGuard.UI.ViewModels"
     d:DataContext="{d:DesignInstance Type=vm:SettingsViewModel}"
     mc:Ignorable="d"
     FontFamily="{DynamicResource AppArabicFont}"
     FlowDirection="{Binding FlowDirection, Source={x:Static services:LocalizationService.Instance}}"
     Foreground="{DynamicResource TextFillColorPrimaryBrush}"
-    Title="{DynamicResource Nav.Settings}">
+    Title="{DynamicResource Nav.Settings}"
+    ScrollViewer.CanContentScroll="False">
 
     <Page.Resources>
         <Style x:Key="CardHeaderTitle" TargetType="TextBlock">
@@ -26,7 +28,7 @@
         </Style>
     </Page.Resources>
 
-    <ScrollViewer VerticalScrollBarVisibility="Auto">
+    <ScrollViewer behaviors:PageScrollHost.IsEnabled="True" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
         <StackPanel Style="{StaticResource PageColumn}">
             <TextBlock Style="{StaticResource PageTitle}" Text="{DynamicResource Nav.Settings}" />
 
@@ -153,7 +155,7 @@
                         <TextBlock Style="{StaticResource BodyText}" Text="{DynamicResource Set.Step1}" />
                         <TextBlock Margin="16,2,0,6" Style="{StaticResource LtrToken}" FontFamily="{StaticResource TranscribeFont}" FontSize="13"
                                    Foreground="{DynamicResource TextFillColorSecondaryBrush}"
-                                   Text="chrome://extensions · edge://extensions · brave://extensions" />
+                                   Text="chrome://extensions · edge://extensions · brave://extensions" behaviors:CopyableText.IsEnabled="True" />
                         <TextBlock Style="{StaticResource BodyText}" Text="{DynamicResource Set.Step2}" />
                         <TextBlock Style="{StaticResource BodyText}" Text="{DynamicResource Set.Step3}" />
                         <TextBlock Style="{StaticResource BodyText}" Text="{DynamicResource Set.Step4}" />
@@ -168,7 +170,7 @@
                     <StackPanel Margin="0,4,0,0" Orientation="Horizontal">
                         <TextBlock Style="{StaticResource Caption}" Text="{DynamicResource Set.ExtId}" />
                         <TextBlock Margin="8,0,0,0" Style="{StaticResource LtrToken}" FontFamily="{StaticResource TranscribeFont}" FontSize="12"
-                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}" Text="{Binding ExtensionId, Mode=OneWay}" />
+                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}" Text="{Binding ExtensionId, Mode=OneWay}" behaviors:CopyableText.IsEnabled="True" />
                     </StackPanel>
                 </StackPanel>
             </Border>
@@ -187,7 +189,7 @@
                                         <ColumnDefinition Width="*" />
                                     </Grid.ColumnDefinitions>
                                     <TextBlock Margin="0,0,12,0" Style="{StaticResource SecondaryText}" Text="{Binding Label}" />
-                                    <TextBlock Grid.Column="1" Text="{Binding Value}">
+                                    <TextBlock Grid.Column="1" Text="{Binding Value}" TextWrapping="Wrap" behaviors:CopyableText.IsEnabled="True">
                                         <TextBlock.Style>
                                             <Style TargetType="TextBlock" BasedOn="{StaticResource BodyText}">
                                                 <Style.Triggers>

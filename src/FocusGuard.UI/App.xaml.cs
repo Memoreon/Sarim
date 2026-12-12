@@ -51,6 +51,13 @@ public partial class App : Application
         System.Diagnostics.PresentationTraceSources.DataBindingSource.Switch.Level = System.Diagnostics.SourceLevels.Error;
         System.Diagnostics.Trace.AutoFlush = true;
 #endif
+        // App-wide desktop ergonomics: wheel scroll chaining, text box menus, dialog Enter/Escape.
+        Behaviors.ScrollChaining.Register();
+        Behaviors.TextEditing.Register();
+        Behaviors.DialogKeys.Register();
+        Behaviors.HandCursor.Register();
+        Behaviors.PopupText.Register();
+
         var uiSettings = new UiSettingsStore();
 
         // Arabic (ar-SA, Gregorian calendar, Western digits) unless the user chose English; set before any window exists.
@@ -82,6 +89,7 @@ public partial class App : Application
         var window = new MainWindow(app, new PageProvider(pages), dialogs, snackbar, startHidden);
         MainWindow = window;
         window.Show();
+        SessionEnding += (_, _) => window.SavePlacement();
 
         _showSignal = new EventWaitHandle(false, EventResetMode.AutoReset, ShowSignalName);
         _showWait = ThreadPool.RegisterWaitForSingleObject(_showSignal,

@@ -1,5 +1,8 @@
 ﻿using System.ComponentModel;
 using System.Windows;
+using System.Windows.Input;
+using FocusGuard.Core.Desktop;
+using FocusGuard.UI.Behaviors;
 using System.Windows.Media.Imaging;
 using FocusGuard.Core.Ipc;
 using FocusGuard.UI.Services;
@@ -24,6 +27,7 @@ public partial class MainWindow : FluentWindow
     private readonly AppServices? _app;
     private readonly bool _startHidden;
     private bool _quitting;
+    private bool _restoreMaximized;
     private SessionState? _shownState;
 
     public MainWindow() => InitializeComponent(); // designer only
@@ -37,6 +41,7 @@ public partial class MainWindow : FluentWindow
         dialogs.SetDialogHost(DialogHost);
         snackbar.SetSnackbarPresenter(SnackbarPresenter);
         RootNavigation.SetPageProviderService(pages);
+        RestorePlacement(app.UiSettings.Current.Window);
 
         if (startHidden)
         {
@@ -45,6 +50,16 @@ public partial class MainWindow : FluentWindow
             ShowActivated = false;
             WindowState = WindowState.Minimized;
         }
+        else if (_restoreMaximized)
+        {
+            WindowState = WindowState.Maximized;
+        }
+
+        // Page Up/Down and Home/End scroll the visible page even when focus is on the navigation pane.
+        AddHandler(KeyDownEvent, new KeyEventHandler((_, e) =>
+        {
+            if (!e.Handled && PageScrollHost.TryHandleKey(RootNavigation, e.Key)) e.Handled = true;
+        }));
 
         Loaded += OnLoaded;
         app.Monitor.Updated += (_, _) => UpdateConnectionState();
@@ -68,15 +83,43 @@ public partial class MainWindow : FluentWindow
         ShowInTaskbar = true;
         ShowActivated = true;
         Show();
-        if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
+        if (WindowState == WindowState.Minimized) WindowState = _restoreMaximized ? WindowState.Maximized : WindowState.Normal;
         Activate();
     }
 
     private void HideToTray()
     {
+        SavePlacement();
         Hide();
         ShowInTaskbar = true;
-        if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
+        if (WindowState == WindowState.Minimized) WindowState = _restoreMaximized ? WindowState.Maximized : WindowState.Normal;
+    }
+
+    /// <summary>Puts the window where it was last time, moved fully onto a connected screen.</summary>
+    private void RestorePlacement(WindowPlacement? saved)
+    {
+        if (saved is null) return;
+        if (WindowPlacementMath.Fit(saved, ScreenAreas.GetWorkAreas(), MinWidth, MinHeight) is not { } fitted) return;
+
+        WindowStartupLocation = WindowStartupLocation.Manual;
+        Left = fitted.Left;
+        Top = fitted.Top;
+        Width = fitted.Width;
+        Height = fitted.Height;
+        _restoreMaximized = fitted.Maximized;
+    }
+
+    /// <summary>Remembers the restored bounds (not the maximized ones) and whether the window was maximized.</summary>
+    public void SavePlacement()
+    {
+        if (_app is null || !IsLoaded || !IsVisible || WindowState == WindowState.Minimized) return;
+        var bounds = WindowState == WindowState.Normal ? new Rect(Left, Top, ActualWidth, ActualHeight) : RestoreBounds;
+        if (bounds.IsEmpty || !(bounds.Width > 0) || !(bounds.Height > 0)) return;
+
+        _restoreMaximized = WindowState == WindowState.Maximized;
+        var placement = new WindowPlacement(bounds.Left, bounds.Top, bounds.Width, bounds.Height, _restoreMaximized);
+        if (placement != _app.UiSettings.Current.Window)
+            _app.UiSettings.Update(s => s with { Window = placement });
     }
 
     protected override void OnClosing(CancelEventArgs e)
@@ -175,6 +218,7 @@ public partial class MainWindow : FluentWindow
 
     private void OnTrayQuit(object sender, RoutedEventArgs e)
     {
+        SavePlacement();
         _quitting = true;
         Close();
         Application.Current.Shutdown();

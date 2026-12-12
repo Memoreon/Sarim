@@ -47,7 +47,12 @@
                      AutomationProperties.Name="{DynamicResource Unlock.EntryA11y}"
                      IsUndoEnabled="False"
                      MaxLength="80"
-                     Text="{Binding Typed, UpdateSourceTrigger=PropertyChanged}" />
+                     Text="{Binding Typed, UpdateSourceTrigger=PropertyChanged}">
+                <!-- Enter submits the typed text (it still has to match exactly); Escape keeps the lock. -->
+                <TextBox.InputBindings>
+                    <KeyBinding Key="Enter" Command="{Binding SubmitCommand}" />
+                </TextBox.InputBindings>
+            </TextBox>
 
             <TextBlock Margin="0,8,0,0" FontSize="14" LineHeight="24" Typography.NumeralAlignment="Tabular" Text="{Binding ProgressText}">
                 <TextBlock.Style>
@@ -66,7 +71,7 @@
 
             <!-- Actions sit at the reading end (left in Arabic, right in English). -->
             <StackPanel Margin="0,24,0,0" HorizontalAlignment="Right" Orientation="Horizontal">
-                <ui:Button MinWidth="112" Appearance="Primary" Click="OnCancel" Content="{DynamicResource Unlock.Keep}" IsDefault="False" />
+                <ui:Button MinWidth="112" Appearance="Primary" Click="OnCancel" Content="{DynamicResource Unlock.Keep}" IsDefault="False" IsCancel="True" />
                 <ui:Button Margin="8,0,0,0" MinWidth="104" Appearance="Danger" Command="{Binding SubmitCommand}" Content="{DynamicResource Unlock.Submit}" />
             </StackPanel>
         </StackPanel>

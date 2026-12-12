@@ -63,6 +63,11 @@
     <sys:String x:Key="Common.Next">Next</sys:String>
     <sys:String x:Key="Common.Locked">Locked</sys:String>
     <sys:String x:Key="Common.Refresh">Refresh</sys:String>
+    <!-- Edit menu (right-click) -->
+    <sys:String x:Key="Edit.Cut">Cut</sys:String>
+    <sys:String x:Key="Edit.Copy">Copy</sys:String>
+    <sys:String x:Key="Edit.Paste">Paste</sys:String>
+    <sys:String x:Key="Edit.SelectAll">Select all</sys:String>
 
     <!-- Dashboard -->
     <sys:String x:Key="Dash.HeroConnecting">Connecting to Sarim…</sys:String>

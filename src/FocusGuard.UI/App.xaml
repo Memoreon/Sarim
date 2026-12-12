@@ -24,24 +24,16 @@
             <FontFamily x:Key="ContentControlThemeFontFamily">pack://application:,,,/FocusGuard.UI;component/Assets/Fonts/#IBM Plex Sans Arabic</FontFamily>
 
             <!--
-                ToolTips and ContextMenus open in detached popups that don't inherit the window's direction or font,
-                so they get both explicitly (the tray menu also sets them on itself).
+                ToolTips and ContextMenus open in detached popups that don't inherit the window's direction or font:
+                Behaviors/PopupText gives each one both as it opens (the tray menu also sets them on itself). No
+                implicit styles for them here: those would replace Wpf.Ui's Fluent styles.
             -->
-            <Style BasedOn="{StaticResource {x:Type ToolTip}}" TargetType="ToolTip">
-                <Setter Property="FontFamily" Value="{StaticResource AppArabicFont}" />
-                <Setter Property="FontSize" Value="13" />
-                <Setter Property="FlowDirection" Value="{Binding FlowDirection, Source={x:Static services:LocalizationService.Instance}}" />
-            </Style>
             <!--
                 Icons keep their drawn orientation in Arabic: none of our symbols is a directional arrow or chevron
                 (clocks, locks, media and app glyphs must not flip). Directional progress mirrors via ProgressBar.
             -->
             <Style TargetType="ui:SymbolIcon">
                 <Setter Property="FlowDirection" Value="LeftToRight" />
-            </Style>
-            <Style BasedOn="{StaticResource {x:Type ContextMenu}}" TargetType="ContextMenu">
-                <Setter Property="FontFamily" Value="{StaticResource AppArabicFont}" />
-                <Setter Property="FlowDirection" Value="{Binding FlowDirection, Source={x:Static services:LocalizationService.Instance}}" />
             </Style>
         </ResourceDictionary>
     </Application.Resources>

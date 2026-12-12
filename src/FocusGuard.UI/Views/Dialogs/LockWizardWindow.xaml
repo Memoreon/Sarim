@@ -169,7 +169,7 @@
                 <TextBlock Margin="0,0,12,0" VerticalAlignment="Center" Foreground="{DynamicResource StrictLockBadgeTextBrush}" Style="{StaticResource SecondaryText}"
                            Text="{Binding Error}" />
                 <StackPanel Grid.Column="1" Orientation="Horizontal">
-                    <ui:Button MinWidth="88" Click="OnCancel" Content="{DynamicResource Common.Cancel}" />
+                    <ui:Button MinWidth="88" Click="OnCancel" Content="{DynamicResource Common.Cancel}" IsCancel="True" />
                     <ui:Button Margin="8,0,0,0" MinWidth="88" Command="{Binding BackCommand}" Content="{DynamicResource Common.Back}" />
                     <ui:Button Margin="8,0,0,0" MinWidth="120" Padding="16,6" Appearance="Primary" Command="{Binding NextCommand}"
                                Content="{Binding NextText}" IsDefault="True" />
