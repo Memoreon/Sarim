@@ -28,7 +28,10 @@ public sealed class WindowsUserHiveRegistry : IUserHiveRegistry
     public void SetValue(string sid, string subKey, string valueName, object value)
     {
         using var root = Users();
-        using var hive = OpenHive(root, sid, writable: false);
+        // CreateSubKey checks that its *parent* handle is writable (RegistryKey.EnsureWriteable) and throws
+        // UnauthorizedAccessException otherwise — even when the subkey already exists. The hive must be opened
+        // writable; OpenSubKey still never creates it.
+        using var hive = OpenHive(root, sid, writable: true);
         using var key = hive.CreateSubKey(subKey, writable: true);
         key.SetValue(valueName, value, value is int ? RegistryValueKind.DWord : RegistryValueKind.String);
     }
@@ -36,7 +39,7 @@ public sealed class WindowsUserHiveRegistry : IUserHiveRegistry
     public void DeleteValue(string sid, string subKey, string valueName)
     {
         using var root = Users();
-        using var hive = OpenHive(root, sid, writable: false);
+        using var hive = OpenHive(root, sid, writable: true); // consistent with SetValue; see note there
         using var key = hive.OpenSubKey(subKey, writable: true);
         key?.DeleteValue(valueName, throwOnMissingValue: false);
     }
