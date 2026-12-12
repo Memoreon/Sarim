@@ -1,0 +1,10 @@
+{
+  "type": "object",
+  "properties": {
+    "authToken": {
+      "title": "Sarim service token",
+      "description": "Shared secret for http://127.0.0.1:41927. Written by Sarim.Service into HKLM\\SOFTWARE\\Policies\\<browser>\\3rdparty\\extensions\\<id>\\policy.",
+      "type": "string"
+    }
+  }
+}

@@ -4,22 +4,22 @@
     Uninstalls صَارِم (Sarim): services, binaries, Start Menu shortcut and every system policy it set.
 
 .DESCRIPTION
-    1. Refuses to run while a strict lock is enforcing (asks the running service over FocusGuard_IPC_Pipe, or reads
-       %ProgramData%\FocusGuard\lock-state.json when the service is stopped). -Force overrides this for development
+    1. Refuses to run while a strict lock is enforcing (asks the running service over Sarim_IPC_Pipe, or reads
+       %ProgramData%\Sarim\lock-state.json when the service is stopped). -Force overrides this for development
        or recovery: it first creates DEV_BYPASS.flag so the service itself lifts every block before it is stopped.
-    2. Disables both services (the watchdogs never restart a Disabled service), stops FocusGuard.Guardian FIRST so it
-       can't respawn the service, then stops and deletes FocusGuard.Service.
+    2. Disables both services (the watchdogs never restart a Disabled service), stops Sarim.Guardian FIRST so it
+       can't respawn the service, then stops and deletes Sarim.Service.
     3. Restores registry policies from the service's own backups: DisableTaskMgr in every user hive under
        HKEY_USERS (loading signed-out users' NTUSER.DAT when needed) and the Chrome/Edge/Brave DoH policies under
-       HKLM; removes the extension token policy; strips the FocusGuard block from the hosts file.
+       HKLM; removes the extension token policy; strips the Sarim block from the hosts file.
     4. Removes C:\Program Files\Sarim and the Start Menu shortcut, then asks whether to keep or delete
-       C:\ProgramData\FocusGuard (its ACLs are reset before deleting).
+       C:\ProgramData\Sarim (its ACLs are reset before deleting).
 
 .PARAMETER Force
     Uninstall even while a lock is active (development / recovery).
 
 .PARAMETER Data
-    Ask (default), Keep or Delete C:\ProgramData\FocusGuard without prompting.
+    Ask (default), Keep or Delete C:\ProgramData\Sarim without prompting.
 
 .EXAMPLE
     powershell -ExecutionPolicy Bypass -File .\scripts\uninstall-service.ps1
@@ -51,11 +51,11 @@ if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administra
 }
 
 # ---------------------------------------------------------------- constants
-$ServiceName  = 'FocusGuard'
-$GuardianName = 'FocusGuardGuardian'
-$PipeName     = 'FocusGuard_IPC_Pipe'
+$ServiceName  = 'Sarim'
+$GuardianName = 'SarimGuardian'
+$PipeName     = 'Sarim_IPC_Pipe'
 $ExtensionId  = 'nchhojnakfljknoeapdbdifkhlfbekee'
-$DataDir      = Join-Path $env:ProgramData 'FocusGuard'
+$DataDir      = Join-Path $env:ProgramData 'Sarim'
 $DevBypass    = Join-Path $DataDir 'DEV_BYPASS.flag'
 $Shortcut     = Join-Path $env:ProgramData 'Microsoft\Windows\Start Menu\Programs\صَارِم (Sarim).lnk'
 $HostsPath    = Join-Path $env:SystemRoot 'System32\drivers\etc\hosts'
@@ -79,7 +79,7 @@ function Get-ServiceOrNull([string]$Name) { Get-Service -Name $Name -ErrorAction
 
 # ---------------------------------------------------------------- lock detection
 function Get-LockStateFromService {
-    # Same framing as FocusGuard.Core.Ipc.PipeFraming: 4-byte little-endian length + UTF-8 JSON.
+    # Same framing as Sarim.Core.Ipc.PipeFraming: 4-byte little-endian length + UTF-8 JSON.
     $pipe = New-Object System.IO.Pipes.NamedPipeClientStream('.', $PipeName, [System.IO.Pipes.PipeDirection]::InOut)
     try {
         $pipe.Connect(2000)
@@ -141,12 +141,12 @@ function Restore-DohPolicies {
             Remove-Item $backup -Force
             Write-Host '   DoH policies restored from doh-backup.json'
             return
-        } catch { Write-Warning "doh-backup.json is unreadable ($($_.Exception.Message)); removing FocusGuard's values instead." }
+        } catch { Write-Warning "doh-backup.json is unreadable ($($_.Exception.Message)); removing Sarim's values instead." }
     } elseif (-not $Force) {
-        Write-Host '   no DoH backup: FocusGuard did not change browser DNS policies'
+        Write-Host '   no DoH backup: Sarim did not change browser DNS policies'
         return
     }
-    # Backup missing/corrupt: remove only values that equal what FocusGuard enforces.
+    # Backup missing/corrupt: remove only values that equal what Sarim enforces.
     foreach ($key in $BrowserPolicyKeys) {
         $path = "Registry::HKEY_LOCAL_MACHINE\$key"
         if (-not (Test-Path $path)) { continue }
@@ -172,7 +172,7 @@ function Restore-TaskManagerPolicy {
         try { $entries = @(Get-Content $backup -Raw | ConvertFrom-Json) }
         catch { Write-Warning "taskmgr-backup.json is unreadable; clearing DisableTaskMgr=1 from loaded user hives instead."; $entries = $null }
     } elseif (-not $Force) {
-        Write-Host '   no Task Manager backup: FocusGuard did not disable Task Manager'
+        Write-Host '   no Task Manager backup: Sarim did not disable Task Manager'
         return
     } else {
         $entries = $null
@@ -227,11 +227,11 @@ function Remove-ExtensionPolicy {
 function Remove-HostsBlock {
     if (-not (Test-Path $HostsPath)) { return }
     $text = [IO.File]::ReadAllText($HostsPath)
-    $cleaned = [regex]::Replace($text, '(?ms)^[ \t]*# === FOCUSGUARD START ===[ \t]*\r?\n.*?^[ \t]*# === FOCUSGUARD END ===[ \t]*(\r?\n)?', '')
+    $cleaned = [regex]::Replace($text, '(?ms)^[ \t]*# === SARIM START ===[ \t]*\r?\n.*?^[ \t]*# === SARIM END ===[ \t]*(\r?\n)?', '')
     if ($cleaned -ne $text) {
         [IO.File]::WriteAllText($HostsPath, $cleaned.TrimEnd() + "`r`n", (New-Object Text.UTF8Encoding($false)))
         [void](Invoke-Native 'ipconfig.exe' @('/flushdns') -Quiet)
-        Write-Host '   FocusGuard entries removed from the hosts file'
+        Write-Host '   Sarim entries removed from the hosts file'
     }
 }
 
@@ -289,7 +289,7 @@ Remove-HostsBlock
 
 # ---------------------------------------------------------------- 4. binaries + shortcut
 Write-Step "Removing $InstallDir and the Start Menu shortcut"
-Get-Process -Name 'FocusGuard.UI' -ErrorAction SilentlyContinue | ForEach-Object { Write-Host "   closing Sarim app (PID $($_.Id))"; Stop-Process -Id $_.Id -Force }
+Get-Process -Name 'Sarim.UI' -ErrorAction SilentlyContinue | ForEach-Object { Write-Host "   closing Sarim app (PID $($_.Id))"; Stop-Process -Id $_.Id -Force }
 if (Test-Path $InstallDir) {
     if ((Get-Item $InstallDir -Force).Attributes -band [IO.FileAttributes]::ReparsePoint) { (Get-Item $InstallDir -Force).Delete() }
     else { Remove-Item $InstallDir -Recurse -Force }

@@ -1,0 +1,41 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UseWPF>true</UseWPF>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <ApplicationIcon>Assets\sarim.ico</ApplicationIcon>
+    <!-- User-visible brand only; assembly, namespaces, service and pipe names stay Sarim.* -->
+    <AssemblyTitle>صَارِم — Sarim</AssemblyTitle>
+    <Product>صَارِم — Sarim</Product>
+    <Description>صَارِم (Sarim) — Windows website and app blocker with strict locks.</Description>
+    <Version>0.4.0</Version>
+    <NeutralLanguage>ar-SA</NeutralLanguage>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Sarim.Core\Sarim.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+    <PackageReference Include="WPF-UI" Version="4.3.0" />
+    <PackageReference Include="WPF-UI.Tray" Version="4.3.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Resource Include="Assets\sarim.png" />
+    <Resource Include="Assets\tray-ready.png" />
+    <Resource Include="Assets\tray-locked.png" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- IBM Plex Sans Arabic 400/500/600/700, static TTFs (WPF has no variable-font support). SIL OFL 1.1, see OFL.txt. -->
+    <Resource Include="Assets\Fonts\*.ttf" />
+    <None Include="Assets\Fonts\OFL.txt" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>

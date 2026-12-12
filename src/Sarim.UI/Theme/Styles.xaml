@@ -1,0 +1,244 @@
+<ResourceDictionary
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:conv="clr-namespace:Sarim.UI.Converters"
+    xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+    xmlns:vm="clr-namespace:Sarim.UI.ViewModels">
+
+    <!--
+        Sarim layout and type. Colours come from Resources/Themes/Saudi*.xaml (always DynamicResource).
+        Type: IBM Plex Sans Arabic everywhere (AppArabicFont, defined in App.xaml), sized for Arabic legibility:
+        caption 12, secondary 13, body 15, card titles 17 SemiBold, page headings 24 Bold, hero countdown 44 Bold.
+        Line heights run ~1.7x for body copy and ~1.4x for headings so Arabic dots and descenders never clip.
+        No italics and no positive tracking anywhere.
+        Technical tokens (timers, numbers, domains, paths) are LTR islands with European digits.
+        Spacing follows the 4px ramp: 8 / 12 / 16 / 24.
+    -->
+
+    <FontFamily x:Key="TranscribeFont">Cascadia Mono, Consolas</FontFamily>
+    <CornerRadius x:Key="ControlCornerRadius">8</CornerRadius>
+    <CornerRadius x:Key="CardCornerRadius">12</CornerRadius>
+    <CornerRadius x:Key="HeroCornerRadius">16</CornerRadius>
+    <system:Double xmlns:system="clr-namespace:System;assembly=System.Runtime" x:Key="ControlContentThemeFontSize">14</system:Double>
+
+    <conv:InverseBoolConverter x:Key="InverseBool" />
+    <conv:BoolToVisibilityConverter x:Key="BoolToVisible" />
+    <conv:BoolToVisibilityConverter x:Key="BoolToCollapsed" Invert="True" />
+    <conv:NullToVisibilityConverter x:Key="NullToCollapsed" />
+    <conv:NullToVisibilityConverter x:Key="NullToVisible" Invert="True" />
+    <conv:ZeroToVisibilityConverter x:Key="ZeroToVisible" />
+
+    <!-- Text ramp -->
+    <Style x:Key="PageTitle" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="{DynamicResource AppArabicFont}" />
+        <Setter Property="FontSize" Value="24" />
+        <Setter Property="FontWeight" Value="Bold" />
+        <Setter Property="LineHeight" Value="34" />
+        <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+    </Style>
+
+    <Style x:Key="PageLead" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="14" />
+        <Setter Property="LineHeight" Value="24" />
+        <Setter Property="MaxWidth" Value="680" />
+        <Setter Property="HorizontalAlignment" Value="Left" />
+        <Setter Property="TextWrapping" Value="Wrap" />
+        <Setter Property="Margin" Value="0,8,0,0" />
+        <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+    </Style>
+
+    <Style x:Key="SectionTitle" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="17" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="LineHeight" Value="24" />
+        <Setter Property="Margin" Value="0,28,0,12" />
+        <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+    </Style>
+
+    <Style x:Key="CardTitle" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="17" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="LineHeight" Value="24" />
+        <Setter Property="TextWrapping" Value="Wrap" />
+        <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+    </Style>
+
+    <Style x:Key="EditorTitle" TargetType="TextBlock" BasedOn="{StaticResource CardTitle}">
+        <Setter Property="FontSize" Value="22" />
+        <Setter Property="FontWeight" Value="Bold" />
+        <Setter Property="LineHeight" Value="31" />
+        <Setter Property="TextWrapping" Value="NoWrap" />
+        <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    </Style>
+
+    <Style x:Key="BodyText" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="15" />
+        <Setter Property="LineHeight" Value="25" />
+        <Setter Property="TextWrapping" Value="Wrap" />
+        <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+    </Style>
+
+    <Style x:Key="SecondaryText" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="13" />
+        <Setter Property="LineHeight" Value="22" />
+        <Setter Property="TextWrapping" Value="Wrap" />
+        <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+    </Style>
+
+    <Style x:Key="Caption" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="LineHeight" Value="20" />
+        <Setter Property="TextWrapping" Value="Wrap" />
+        <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+    </Style>
+
+    <!-- LTR islands: countdowns, counters, domains, paths, versions. HorizontalAlignment Left = the flow's start edge. -->
+    <Style x:Key="LtrToken" TargetType="TextBlock">
+        <Setter Property="FlowDirection" Value="LeftToRight" />
+        <Setter Property="NumberSubstitution.Substitution" Value="European" />
+        <Setter Property="HorizontalAlignment" Value="Left" />
+        <Setter Property="TextAlignment" Value="Left" />
+        <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+        <Setter Property="FontSize" Value="15" />
+        <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+    </Style>
+
+    <Style x:Key="HeroFigure" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="{DynamicResource AppArabicFont}" />
+        <Setter Property="FontSize" Value="44" />
+        <Setter Property="FontWeight" Value="Bold" />
+        <Setter Property="LineHeight" Value="60" />
+        <Setter Property="FlowDirection" Value="LeftToRight" />
+        <Setter Property="NumberSubstitution.Substitution" Value="European" />
+        <Setter Property="Typography.NumeralAlignment" Value="Tabular" />
+        <Setter Property="HorizontalAlignment" Value="Left" />
+    </Style>
+
+    <Style x:Key="StatFigure" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="{DynamicResource AppArabicFont}" />
+        <Setter Property="FontSize" Value="30" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="FlowDirection" Value="LeftToRight" />
+        <Setter Property="NumberSubstitution.Substitution" Value="European" />
+        <Setter Property="Typography.NumeralAlignment" Value="Tabular" />
+        <Setter Property="HorizontalAlignment" Value="Left" />
+        <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+    </Style>
+
+    <Style x:Key="InlineFigure" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="{DynamicResource AppArabicFont}" />
+        <Setter Property="FontSize" Value="18" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="FlowDirection" Value="LeftToRight" />
+        <Setter Property="NumberSubstitution.Substitution" Value="European" />
+        <Setter Property="Typography.NumeralAlignment" Value="Tabular" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+    </Style>
+
+    <!-- Page scaffold: content column that stays readable on wide windows. -->
+    <Style x:Key="PageColumn" TargetType="StackPanel">
+        <Setter Property="Margin" Value="40,28,40,40" />
+        <Setter Property="MaxWidth" Value="1040" />
+        <Setter Property="HorizontalAlignment" Value="Stretch" />
+    </Style>
+
+    <!-- Surfaces: standard cards 12px radius / 16px padding, hero cards 16px / 24px, crisp 1px borders. -->
+    <Style x:Key="SaudiCard" TargetType="Border">
+        <Setter Property="Background" Value="{DynamicResource CardBackgroundFillColorDefaultBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource CardStrokeColorDefaultBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="{StaticResource CardCornerRadius}" />
+        <Setter Property="Padding" Value="16" />
+    </Style>
+
+    <!-- Something locked: a strict-lock rule on the start edge (mirrors in RTL) over a faint crimson wash. -->
+    <Style x:Key="LockedStrip" TargetType="Border">
+        <Setter Property="BorderBrush" Value="{DynamicResource StrictLockBrush}" />
+        <Setter Property="BorderThickness" Value="3,0,0,0" />
+        <Setter Property="Background" Value="{DynamicResource StrictLockBadgeSurfaceBrush}" />
+        <Setter Property="Padding" Value="16,12" />
+        <Setter Property="CornerRadius" Value="8" />
+    </Style>
+
+    <!-- Dual-signalling status pill: tinted surface + dot/icon + explicit label. Colours set per state. -->
+    <Style x:Key="StatusPill" TargetType="Border">
+        <Setter Property="CornerRadius" Value="999" />
+        <Setter Property="Padding" Value="10,3,12,4" />
+        <Setter Property="HorizontalAlignment" Value="Left" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style x:Key="StatusPillText" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="12.5" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="Margin" Value="6,0,0,0" />
+    </Style>
+
+    <!--
+        Najdi Shurfat trim: a 3px emerald band with stepped gold crenellations, laid along the top edge of hero cards.
+        Tiles every 12 DIPs; the steps are whole pixels so they stay crisp.
+    -->
+    <DrawingBrush x:Key="ShurfatTrimBrush" TileMode="Tile" Viewport="0,0,12,3" ViewportUnits="Absolute" Stretch="None">
+        <DrawingBrush.Drawing>
+            <DrawingGroup>
+                <GeometryDrawing Brush="{DynamicResource BrandPrimaryBrush}" Geometry="M0,0 H12 V3 H0 Z" />
+                <GeometryDrawing Brush="{DynamicResource HeritageGoldBrush}" Geometry="M6,3 V2 H7 V1 H8 V0 H10 V1 H11 V2 H12 V3 Z" />
+            </DrawingGroup>
+        </DrawingBrush.Drawing>
+    </DrawingBrush>
+
+    <!-- Najdi Furjat lattice watermark: open triangles, used at 4% opacity in a hero-card corner only. -->
+    <DrawingBrush x:Key="FurjatLatticeBrush" TileMode="Tile" Viewport="0,0,24,21" ViewportUnits="Absolute" Stretch="None">
+        <DrawingBrush.Drawing>
+            <GeometryDrawing Geometry="M0,21 L12,0 L24,21 Z M12,0 L12,21">
+                <GeometryDrawing.Pen>
+                    <Pen Brush="{DynamicResource TextFillColorPrimaryBrush}" Thickness="1.25" />
+                </GeometryDrawing.Pen>
+            </GeometryDrawing>
+        </DrawingBrush.Drawing>
+    </DrawingBrush>
+
+    <!-- Lock row: crimson start rule when enforcing, quiet when waiting. Countdown is an LTR tabular island. -->
+    <DataTemplate x:Key="LockRowTemplate" DataType="{x:Type vm:LockItemViewModel}">
+        <Border Margin="0,0,0,8" Padding="16,12" CornerRadius="{StaticResource CardCornerRadius}">
+            <Border.Style>
+                <Style TargetType="Border">
+                    <Setter Property="Background" Value="{DynamicResource CardBackgroundFillColorDefaultBrush}" />
+                    <Setter Property="BorderBrush" Value="{DynamicResource CardStrokeColorDefaultBrush}" />
+                    <Setter Property="BorderThickness" Value="1" />
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding IsEnforcing}" Value="True">
+                            <Setter Property="BorderBrush" Value="{DynamicResource StrictLockBrush}" />
+                            <Setter Property="BorderThickness" Value="3,1,1,1" />
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </Border.Style>
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <ui:SymbolIcon Margin="0,2,14,0" VerticalAlignment="Top" FontSize="20" FlowDirection="LeftToRight" Symbol="{Binding Icon}">
+                    <ui:SymbolIcon.Style>
+                        <Style TargetType="ui:SymbolIcon">
+                            <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsEnforcing}" Value="True">
+                                    <Setter Property="Foreground" Value="{DynamicResource StrictLockBrush}" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </ui:SymbolIcon.Style>
+                </ui:SymbolIcon>
+                <StackPanel Grid.Column="1">
+                    <TextBlock FontWeight="SemiBold" Style="{StaticResource BodyText}" Text="{Binding Title}" />
+                    <TextBlock Margin="0,2,0,0" Style="{StaticResource SecondaryText}" Text="{Binding Detail}" />
+                </StackPanel>
+                <TextBlock Grid.Column="2" Margin="16,0,0,0" Style="{StaticResource InlineFigure}" Text="{Binding Countdown}" />
+            </Grid>
+        </Border>
+    </DataTemplate>
+</ResourceDictionary>

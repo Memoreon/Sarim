@@ -1,6 +1,6 @@
 {
   "files.encoding": "utf8",
-  "dotnet.defaultSolution": "FocusGuard.sln",
+  "dotnet.defaultSolution": "Sarim.sln",
   "files.exclude": {
     "**/bin": true,
     "**/obj": true

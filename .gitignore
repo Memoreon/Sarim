@@ -481,7 +481,7 @@ $RECYCLE.BIN/
 # Vim temporary swap files
 *.swp
 
-# FocusGuard local dev data (dotnet run)
+# Sarim local dev data (dotnet run)
 dev-data/
 
 # Local SQLite databases (tests use %TEMP%, dev uses dev-data/)

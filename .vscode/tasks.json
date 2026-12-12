@@ -7,7 +7,7 @@
       "type": "process",
       "args": [
         "build",
-        "${workspaceFolder}/src/FocusGuard.UI/FocusGuard.UI.csproj",
+        "${workspaceFolder}/src/Sarim.UI/Sarim.UI.csproj",
         "/property:GenerateFullPaths=true",
         "/consoleloggerparameters:NoSummary;ForceNoAlign"
       ],

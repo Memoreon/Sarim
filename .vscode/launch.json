@@ -2,13 +2,13 @@
   "version": "0.2.0",
   "configurations": [
     {
-      "name": "Launch FocusGuard UI (Debug)",
+      "name": "Launch Sarim UI (Debug)",
       "type": "coreclr",
       "request": "launch",
       "preLaunchTask": "build-ui",
-      "program": "${workspaceFolder}/src/FocusGuard.UI/bin/Debug/net10.0-windows/FocusGuard.UI.dll",
+      "program": "${workspaceFolder}/src/Sarim.UI/bin/Debug/net10.0-windows/Sarim.UI.dll",
       "args": [],
-      "cwd": "${workspaceFolder}/src/FocusGuard.UI",
+      "cwd": "${workspaceFolder}/src/Sarim.UI",
       "stopAtEntry": false,
       "console": "internalConsole"
     }

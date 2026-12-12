@@ -1,0 +1,90 @@
+﻿<Page
+    x:Class="Sarim.UI.Views.Pages.LocksPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+    xmlns:services="clr-namespace:Sarim.UI.Services"
+    xmlns:behaviors="clr-namespace:Sarim.UI.Behaviors"
+    xmlns:vm="clr-namespace:Sarim.UI.ViewModels"
+    d:DataContext="{d:DesignInstance Type=vm:LocksViewModel}"
+    mc:Ignorable="d"
+    FontFamily="{DynamicResource AppArabicFont}"
+    FlowDirection="{Binding FlowDirection, Source={x:Static services:LocalizationService.Instance}}"
+    Foreground="{DynamicResource TextFillColorPrimaryBrush}"
+    Title="{DynamicResource Nav.Locks}"
+    ScrollViewer.CanContentScroll="False">
+
+    <ScrollViewer behaviors:PageScrollHost.IsEnabled="True" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Style="{StaticResource PageColumn}">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel>
+                    <TextBlock Style="{StaticResource PageTitle}" Text="{DynamicResource Nav.Locks}" />
+                    <TextBlock Style="{StaticResource PageLead}" Text="{DynamicResource Locks.Lead}" />
+                </StackPanel>
+                <!-- Crimson CTA: creating a strict lock is the one deliberate, binding action in the app. -->
+                <ui:Button Grid.Column="1" Margin="16,0,0,0" MinWidth="128" Padding="16,8" VerticalAlignment="Top"
+                           Background="{DynamicResource StrictLockCtaFillBrush}" Foreground="{DynamicResource OnStrictLockCtaBrush}"
+                           MouseOverBackground="{DynamicResource StrictLockBrush}" PressedBackground="{DynamicResource StrictLockBrush}"
+                           Command="{Binding NewLockCommand}" Content="{DynamicResource Locks.New}" Icon="{ui:SymbolIcon LockClosed24}" />
+            </Grid>
+
+            <TextBlock Style="{StaticResource SectionTitle}" Text="{DynamicResource Locks.Active}" />
+            <Border Style="{StaticResource SaudiCard}" Visibility="{Binding HasLocks, Converter={StaticResource BoolToCollapsed}}">
+                <StackPanel Orientation="Horizontal">
+                    <ui:SymbolIcon FontSize="22" FlowDirection="LeftToRight" Foreground="{DynamicResource BrandPrimaryBrush}" Symbol="LockOpen24" />
+                    <TextBlock Margin="12,0,0,0" VerticalAlignment="Center" Style="{StaticResource SecondaryText}" Text="{DynamicResource Locks.None}" />
+                </StackPanel>
+            </Border>
+
+            <ItemsControl ItemsSource="{Binding Locks}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate DataType="{x:Type vm:LockItemViewModel}">
+                        <StackPanel>
+                            <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource LockRowTemplate}" />
+                            <WrapPanel Margin="20,-2,0,12">
+                                <ui:Button Margin="0,0,8,0" Command="{Binding DataContext.UnlockWithTextCommand, RelativeSource={RelativeSource AncestorType=Page}}"
+                                           CommandParameter="{Binding}" Content="{DynamicResource Locks.TypeCode}" Icon="{ui:SymbolIcon Keyboard24}"
+                                           Visibility="{Binding CanUnlockWithText, Converter={StaticResource BoolToVisible}}" />
+                                <ui:Button MinWidth="88" Command="{Binding DataContext.RemoveLockCommand, RelativeSource={RelativeSource AncestorType=Page}}"
+                                           CommandParameter="{Binding}" Content="{DynamicResource Locks.Remove}" Icon="{ui:SymbolIcon Delete24}"
+                                           Visibility="{Binding CanRemove, Converter={StaticResource BoolToVisible}}" />
+                            </WrapPanel>
+                        </StackPanel>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+
+            <TextBlock Style="{StaticResource SectionTitle}" Text="{DynamicResource Locks.Kinds}" />
+            <UniformGrid Columns="3">
+                <Border Margin="0,0,8,0" Style="{StaticResource SaudiCard}">
+                    <StackPanel>
+                        <ui:SymbolIcon HorizontalAlignment="Left" FontSize="22" FlowDirection="LeftToRight" Foreground="{DynamicResource BrandPrimaryBrush}" Symbol="Timer24" />
+                        <TextBlock Margin="0,8,0,4" Style="{StaticResource CardTitle}" Text="{DynamicResource Locks.KindTimer}" />
+                        <TextBlock Style="{StaticResource SecondaryText}" Text="{DynamicResource Locks.KindTimerBody}" />
+                    </StackPanel>
+                </Border>
+                <Border Margin="4,0,4,0" Style="{StaticResource SaudiCard}">
+                    <StackPanel>
+                        <ui:SymbolIcon HorizontalAlignment="Left" FontSize="22" FlowDirection="LeftToRight" Foreground="{DynamicResource BrandPrimaryBrush}" Symbol="Keyboard24" />
+                        <TextBlock Margin="0,8,0,4" Style="{StaticResource CardTitle}" Text="{DynamicResource Locks.KindRandom}" />
+                        <TextBlock Style="{StaticResource SecondaryText}" Text="{DynamicResource Locks.KindRandomBody}" />
+                    </StackPanel>
+                </Border>
+                <Border Margin="8,0,0,0" Style="{StaticResource SaudiCard}">
+                    <StackPanel>
+                        <!-- A clockwise arrow stands for clock time, which doesn't reverse in RTL: kept unmirrored. -->
+                        <ui:SymbolIcon HorizontalAlignment="Left" FontSize="22" FlowDirection="LeftToRight" Foreground="{DynamicResource BrandPrimaryBrush}" Symbol="ArrowClockwise24" />
+                        <TextBlock Margin="0,8,0,4" Style="{StaticResource CardTitle}" Text="{DynamicResource Locks.KindRestart}" />
+                        <TextBlock Style="{StaticResource SecondaryText}" Text="{DynamicResource Locks.KindRestartBody}" />
+                    </StackPanel>
+                </Border>
+            </UniformGrid>
+        </StackPanel>
+    </ScrollViewer>
+</Page>

@@ -1,4 +1,4 @@
-// Renders the FocusGuard mark for the desktop app: a multi-size .ico for the exe/window and
+// Renders the Sarim mark for the desktop app: a multi-size .ico for the exe/window and
 // tray PNGs in pine (ready) and ember (a strict lock is enforcing).
 // Usage: node scripts/generate-app-icons.mjs   (no dependencies; 4x4 supersampled anti-aliasing)
 import { writeFileSync, mkdirSync } from 'node:fs';
@@ -6,7 +6,7 @@ import { deflateSync } from 'node:zlib';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const outDir = join(dirname(fileURLToPath(import.meta.url)), '..', 'src', 'FocusGuard.UI', 'Assets');
+const outDir = join(dirname(fileURLToPath(import.meta.url)), '..', 'src', 'Sarim.UI', 'Assets');
 const EMERALD = [0x18, 0x83, 0x54]; // Sarim brand primary (#188354)
 const CRIMSON = [0xd9, 0x2d, 0x20]; // strict-lock crimson (#D92D20)
 const WHITE = [0xff, 0xff, 0xff];
@@ -75,8 +75,8 @@ function ico(sizes, shade) {
 }
 
 mkdirSync(outDir, { recursive: true });
-writeFileSync(join(outDir, 'focusguard.ico'), ico([16, 24, 32, 48, 256], shader(EMERALD)));
-writeFileSync(join(outDir, 'focusguard.png'), render(64, shader(EMERALD)));
+writeFileSync(join(outDir, 'sarim.ico'), ico([16, 24, 32, 48, 256], shader(EMERALD)));
+writeFileSync(join(outDir, 'sarim.png'), render(64, shader(EMERALD)));
 writeFileSync(join(outDir, 'tray-ready.png'), render(32, shader(EMERALD)));
 writeFileSync(join(outDir, 'tray-locked.png'), render(32, shader(CRIMSON)));
 console.log(`Wrote app icons to ${outDir}`);

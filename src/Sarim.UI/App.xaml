@@ -1,0 +1,40 @@
+﻿<Application
+    x:Class="Sarim.UI.App"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+    xmlns:services="clr-namespace:Sarim.UI.Services"
+    ShutdownMode="OnExplicitShutdown">
+    <Application.Resources>
+        <ResourceDictionary>
+            <!--
+                Merge order matters: Wpf.Ui first, then our layout styles. At startup App.xaml.cs appends the
+                language strings (LocalizationService) and the Saudi colour overlay (SaudiTheme) after these, so
+                their keys win over Wpf.Ui's.
+            -->
+            <ResourceDictionary.MergedDictionaries>
+                <ui:ThemesDictionary Theme="Light" />
+                <ui:ControlsDictionary />
+                <ResourceDictionary Source="pack://application:,,,/Sarim.UI;component/Theme/Styles.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+
+            <!-- IBM Plex Sans Arabic (static TTFs bundled as Resource; internal family name after '#'). -->
+            <FontFamily x:Key="AppArabicFont">pack://application:,,,/Sarim.UI;component/Assets/Fonts/#IBM Plex Sans Arabic</FontFamily>
+            <!-- Wpf.Ui controls read their text face from this key; symbol icons use their own font and are untouched. -->
+            <FontFamily x:Key="ContentControlThemeFontFamily">pack://application:,,,/Sarim.UI;component/Assets/Fonts/#IBM Plex Sans Arabic</FontFamily>
+
+            <!--
+                ToolTips and ContextMenus open in detached popups that don't inherit the window's direction or font:
+                Behaviors/PopupText gives each one both as it opens (the tray menu also sets them on itself). No
+                implicit styles for them here: those would replace Wpf.Ui's Fluent styles.
+            -->
+            <!--
+                Icons keep their drawn orientation in Arabic: none of our symbols is a directional arrow or chevron
+                (clocks, locks, media and app glyphs must not flip). Directional progress mirrors via ProgressBar.
+            -->
+            <Style TargetType="ui:SymbolIcon">
+                <Setter Property="FlowDirection" Value="LeftToRight" />
+            </Style>
+        </ResourceDictionary>
+    </Application.Resources>
+</Application>

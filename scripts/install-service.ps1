@@ -1,23 +1,23 @@
 ﻿#Requires -Version 5.1
 <#
 .SYNOPSIS
-    Installs (or upgrades) صَارِم (Sarim): FocusGuard.Service, FocusGuard.Guardian and FocusGuard.UI.
+    Installs (or upgrades) صَارِم (Sarim): Sarim.Service, Sarim.Guardian and Sarim.UI.
 
 .DESCRIPTION
     1. Publishes the three apps as self-contained, single-file win-x64 Release builds.
     2. Copies them (plus the browser extension) to C:\Program Files\Sarim and locks the folder down:
        SYSTEM and Administrators have Full control; Users have Read & execute only.
-    3. Locks down C:\ProgramData\FocusGuard: SYSTEM and Administrators have Full control; Users may only list the
+    3. Locks down C:\ProgramData\Sarim: SYSTEM and Administrators have Full control; Users may only list the
        folder and read auth.token. Standard users can't create, change or delete anything there (database,
        backups, DEV_BYPASS.flag).
     4. Registers both Windows services as automatic LocalSystem services with restart-on-failure recovery.
     5. Creates the Start Menu shortcut "صَارِم (Sarim)" and starts the services.
 
-    Re-running the script upgrades in place. Data and locks in C:\ProgramData\FocusGuard are kept; an active lock
+    Re-running the script upgrades in place. Data and locks in C:\ProgramData\Sarim are kept; an active lock
     continues as soon as the service is back (hosts entries stay in place while it restarts).
 
-    Internal names are unchanged on purpose: service names FocusGuard / FocusGuardGuardian, executables
-    FocusGuard.*.exe, pipe FocusGuard_IPC_Pipe, data folder %ProgramData%\FocusGuard.
+    Internal names are unchanged on purpose: service names Sarim / SarimGuardian, executables
+    Sarim.*.exe, pipe Sarim_IPC_Pipe, data folder %ProgramData%\Sarim.
 
 .PARAMETER InstallDir
     Where the binaries go. Default: C:\Program Files\Sarim
@@ -69,8 +69,8 @@ if (-not $PackageOnly -and -not $principal.IsInRole([Security.Principal.WindowsB
 }
 
 # ---------------------------------------------------------------- constants
-$ServiceName      = 'FocusGuard'
-$GuardianName     = 'FocusGuardGuardian'
+$ServiceName      = 'Sarim'
+$GuardianName     = 'SarimGuardian'
 $ServiceDisplay   = 'صَارِم — Sarim Focus Service'
 $GuardianDisplay  = 'صَارِم — Sarim Guardian'
 $ServiceDesc      = 'صَارِم (Sarim): enforces website, app and full-PC blocks and strict locks.'
@@ -78,7 +78,7 @@ $GuardianDesc     = 'صَارِم (Sarim): restarts the Sarim Focus Service if i
 $ShortcutName     = 'صَارِم (Sarim).lnk'
 
 $RepoRoot   = Split-Path -Parent $PSScriptRoot
-$DataDir    = Join-Path $env:ProgramData 'FocusGuard'
+$DataDir    = Join-Path $env:ProgramData 'Sarim'
 $StartMenu  = Join-Path $env:ProgramData 'Microsoft\Windows\Start Menu\Programs'
 $Stage      = Join-Path ([IO.Path]::GetTempPath()) ("SarimPublish-" + [Guid]::NewGuid().ToString('N'))
 
@@ -88,9 +88,9 @@ $SidAdmins = '*S-1-5-32-544'
 $SidUsers  = '*S-1-5-32-545'
 
 $Projects = @(
-    @{ Name = 'FocusGuard.Service';  Path = 'src\FocusGuard.Service\FocusGuard.Service.csproj' },
-    @{ Name = 'FocusGuard.Guardian'; Path = 'src\FocusGuard.Guardian\FocusGuard.Guardian.csproj' },
-    @{ Name = 'FocusGuard.UI';       Path = 'src\FocusGuard.UI\FocusGuard.UI.csproj' }
+    @{ Name = 'Sarim.Service';  Path = 'src\Sarim.Service\Sarim.Service.csproj' },
+    @{ Name = 'Sarim.Guardian'; Path = 'src\Sarim.Guardian\Sarim.Guardian.csproj' },
+    @{ Name = 'Sarim.UI';       Path = 'src\Sarim.UI\Sarim.UI.csproj' }
 )
 
 function Write-Step([string]$Text) { Write-Host "`n==> $Text" -ForegroundColor Cyan }
@@ -183,7 +183,7 @@ function Set-ProtectedAcl([string]$Path, [string[]]$Grants) {
 # ---------------------------------------------------------------- 0. preflight
 Write-Host 'صَارِم (Sarim) installer' -ForegroundColor Green
 if (-not [Environment]::Is64BitOperatingSystem) { throw 'Sarim requires 64-bit Windows.' }
-$Executables = 'FocusGuard.Service.exe', 'FocusGuard.Guardian.exe', 'FocusGuard.UI.exe'
+$Executables = 'Sarim.Service.exe', 'Sarim.Guardian.exe', 'Sarim.UI.exe'
 $FromPackage = $PackageDir -and -not $PackageOnly
 if ($FromPackage) {
     $PackageDir = (Resolve-Path $PackageDir).Path
@@ -227,7 +227,7 @@ function New-SarimLayout([string]$Destination) {
     if (Test-Path $Destination) { Remove-Item $Destination -Recurse -Force }
     New-Item -ItemType Directory -Path $Destination | Out-Null
     foreach ($p in $Projects) { Copy-Item -Path (Join-Path $Stage "$($p.Name)\*") -Destination $Destination -Recurse -Force }
-    Copy-Item -Path (Join-Path $RepoRoot 'src\FocusGuard.Extension') -Destination (Join-Path $Destination 'Extension') -Recurse -Force
+    Copy-Item -Path (Join-Path $RepoRoot 'src\Sarim.Extension') -Destination (Join-Path $Destination 'Extension') -Recurse -Force
     New-Item -ItemType Directory -Path (Join-Path $Destination 'scripts') | Out-Null
     Copy-Item -Path (Join-Path $PSScriptRoot 'install-service.ps1'), (Join-Path $PSScriptRoot 'uninstall-service.ps1') -Destination (Join-Path $Destination 'scripts')
     $readme = Join-Path $RepoRoot 'README.md'
@@ -271,7 +271,7 @@ try {
     Write-Step 'Stopping any existing Sarim services'
     Stop-SarimService $GuardianName   # Guardian first, so it can't restart the service
     Stop-SarimService $ServiceName
-    Get-Process -Name 'FocusGuard.UI' -ErrorAction SilentlyContinue |
+    Get-Process -Name 'Sarim.UI' -ErrorAction SilentlyContinue |
         Where-Object { $_.Path -and $_.Path.StartsWith($InstallDir, [StringComparison]::OrdinalIgnoreCase) } |
         ForEach-Object { Write-Host "   closing Sarim app (PID $($_.Id))"; Stop-Process -Id $_.Id -Force }
 
@@ -293,7 +293,7 @@ try {
         if (-not (Test-Path (Join-Path $InstallDir $exe))) { throw "$exe is missing from $InstallDir after copying." }
     }
 
-    # ------------------------------------------------------------ 4. lock down ProgramData\FocusGuard
+    # ------------------------------------------------------------ 4. lock down ProgramData\Sarim
     Write-Step "Securing $DataDir"
     if ((Test-Path $DataDir) -and ((Get-Item $DataDir -Force).Attributes -band [IO.FileAttributes]::ReparsePoint)) {
         Write-Warning "$DataDir is a junction/symlink (possible redirection attack); replacing it with a real folder."
@@ -316,17 +316,17 @@ try {
 
     # ------------------------------------------------------------ 5. services
     Write-Step 'Registering Windows services (LocalSystem, automatic, restart on failure)'
-    Register-SarimService $ServiceName  (Join-Path $InstallDir 'FocusGuard.Service.exe')  $ServiceDisplay  $ServiceDesc
-    Register-SarimService $GuardianName (Join-Path $InstallDir 'FocusGuard.Guardian.exe') $GuardianDisplay $GuardianDesc
+    Register-SarimService $ServiceName  (Join-Path $InstallDir 'Sarim.Service.exe')  $ServiceDisplay  $ServiceDesc
+    Register-SarimService $GuardianName (Join-Path $InstallDir 'Sarim.Guardian.exe') $GuardianDisplay $GuardianDesc
 
     # ------------------------------------------------------------ 6. Start Menu shortcut
     Write-Step 'Creating the Start Menu shortcut'
-    New-UnicodeShortcut -Folder $StartMenu -FileName $ShortcutName -Target (Join-Path $InstallDir 'FocusGuard.UI.exe') `
+    New-UnicodeShortcut -Folder $StartMenu -FileName $ShortcutName -Target (Join-Path $InstallDir 'Sarim.UI.exe') `
         -WorkingDirectory $InstallDir -Description 'صَارِم (Sarim)'
 
     # ------------------------------------------------------------ 7. start
     if ($NoStart) {
-        Write-Step 'Skipping service start (-NoStart). Start later with: Start-Service FocusGuard, FocusGuardGuardian'
+        Write-Step 'Skipping service start (-NoStart). Start later with: Start-Service Sarim, SarimGuardian'
     } else {
         Write-Step 'Starting services'
         Start-Service -Name $ServiceName
@@ -337,7 +337,7 @@ try {
         # The service creates auth.token on first start and applies the same ACLs itself; confirm.
         for ($i = 0; $i -lt 20 -and -not (Test-Path $token); $i++) { Start-Sleep -Milliseconds 500 }
         if (Test-Path $token) { Invoke-Native 'icacls.exe' @($token, '/grant', "${SidUsers}:(R)", '/Q') }
-        else { Write-Warning 'auth.token was not created yet; check the Application event log for FocusGuard errors.' }
+        else { Write-Warning 'auth.token was not created yet; check the Application event log for Sarim errors.' }
 
         try {
             Invoke-WebRequest -Uri 'http://127.0.0.1:41927/api/rules' -UseBasicParsing -TimeoutSec 5 | Out-Null
@@ -355,7 +355,7 @@ try {
     }
 
     Write-Host "`nصَارِم (Sarim) is installed." -ForegroundColor Green
-    Write-Host "  App:        Start Menu > صَارِم (Sarim)  ($InstallDir\FocusGuard.UI.exe)"
+    Write-Host "  App:        Start Menu > صَارِم (Sarim)  ($InstallDir\Sarim.UI.exe)"
     Write-Host "  Extension:  load unpacked from $InstallDir\Extension (see README.md)"
     Write-Host "  Data:       $DataDir"
 }
