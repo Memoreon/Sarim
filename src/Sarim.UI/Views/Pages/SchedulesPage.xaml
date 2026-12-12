@@ -41,14 +41,45 @@
                        Command="{Binding NewScheduleCommand}" Content="{DynamicResource Sched.New}" Icon="{ui:SymbolIcon Add24}" />
         </Grid>
 
+        <!--
+            Master/detail that scales with the window: the list takes 2/7 of the width (200–272 px) and the editor the
+            rest, so the weekly grid shrinks with the window. With no schedules yet, the list column and its gap
+            collapse and the empty state / editor gets the whole width.
+        -->
         <Grid Grid.Row="1" Margin="0,24,0,0">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="272" />
-                <ColumnDefinition Width="24" />
-                <ColumnDefinition Width="*" />
+                <ColumnDefinition>
+                    <ColumnDefinition.Style>
+                        <Style TargetType="ColumnDefinition">
+                            <Setter Property="Width" Value="2*" />
+                            <Setter Property="MinWidth" Value="200" />
+                            <Setter Property="MaxWidth" Value="272" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding HasSchedules}" Value="False">
+                                    <Setter Property="Width" Value="0" />
+                                    <Setter Property="MinWidth" Value="0" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </ColumnDefinition.Style>
+                </ColumnDefinition>
+                <ColumnDefinition>
+                    <ColumnDefinition.Style>
+                        <Style TargetType="ColumnDefinition">
+                            <Setter Property="Width" Value="24" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding HasSchedules}" Value="False">
+                                    <Setter Property="Width" Value="0" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </ColumnDefinition.Style>
+                </ColumnDefinition>
+                <ColumnDefinition Width="5*" />
             </Grid.ColumnDefinitions>
 
             <ui:ListView ItemsSource="{Binding Schedules}" SelectedItem="{Binding Selected}"
+                         Visibility="{Binding HasSchedules, Converter={StaticResource BoolToVisible}}"
                          behaviors:KeyCommands.DeleteCommand="{Binding DeleteCommand}">
                 <ui:ListView.ItemTemplate>
                     <DataTemplate DataType="{x:Type vm:ScheduleItem}">
@@ -79,9 +110,13 @@
                            Visibility="{Binding BlockLists.Count, Converter={StaticResource ZeroToVisible}}" />
             </StackPanel>
 
-            <ScrollViewer Grid.Column="2" VerticalScrollBarVisibility="Auto"
+            <!--
+                Wpf.Ui's scroll bar floats over the content, so the editor keeps a gutter on the end edge (the left in
+                Arabic, where the bar is mirrored) and the bar never covers Clear, the "24" label or the grid's edge.
+            -->
+            <ScrollViewer Grid.Column="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
                           Visibility="{Binding HasEditor, Converter={StaticResource BoolToVisible}}">
-                <StackPanel>
+                <StackPanel Margin="0,0,20,0">
                     <TextBlock Style="{StaticResource EditorTitle}" Text="{Binding EditorTitle}" />
 
                     <Border Margin="0,16,0,0" Style="{StaticResource LockedStrip}"
@@ -110,20 +145,18 @@
                                   DisplayMemberPath="Name" ItemsSource="{Binding BlockLists}" SelectedItem="{Binding EditBlockList}" />
                     </Grid>
 
-                    <Grid Margin="0,24,0,8">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-                        <StackPanel>
-                            <TextBlock Style="{StaticResource CardTitle}" Text="{DynamicResource Sched.Hours}" />
-                            <TextBlock Style="{StaticResource Caption}" Text="{DynamicResource Sched.HoursHint}" />
-                        </StackPanel>
-                        <StackPanel Grid.Column="1" Margin="16,0,0,0" VerticalAlignment="Bottom" Orientation="Horizontal">
-                            <ui:Button Command="{Binding FillWorkdaysCommand}" Content="{DynamicResource Sched.FillWorkdays}" />
-                            <ui:Button Margin="8,0,0,0" Command="{Binding ClearCommand}" Content="{DynamicResource Sched.Clear}" Icon="{ui:SymbolIcon Eraser24}" />
-                        </StackPanel>
-                    </Grid>
+                    <!--
+                        Title and hint run full width, the grid's tools sit just above the grid: nothing has to share a
+                        row with the title, so narrow windows never squeeze the title or hint into a sliver.
+                    -->
+                    <StackPanel Margin="0,24,0,8">
+                        <TextBlock Style="{StaticResource CardTitle}" Text="{DynamicResource Sched.Hours}" />
+                        <TextBlock Margin="0,2,0,0" Style="{StaticResource Caption}" Text="{DynamicResource Sched.HoursHint}" />
+                        <WrapPanel Margin="0,12,0,0">
+                            <ui:Button Margin="0,0,8,0" Command="{Binding FillWorkdaysCommand}" Content="{DynamicResource Sched.FillWorkdays}" />
+                            <ui:Button Command="{Binding ClearCommand}" Content="{DynamicResource Sched.Clear}" Icon="{ui:SymbolIcon Eraser24}" />
+                        </WrapPanel>
+                    </StackPanel>
 
                     <controls:WeekScheduleGrid
                         x:Name="Painter"

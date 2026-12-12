@@ -154,10 +154,18 @@
 
     <!-- قوائم الحجب -->
     <sys:String x:Key="Lists.Lead">قائمة الحجب مجموعة مواقع وتطبيقات تُحجب معًا. فعّلها من هنا، أو اربطها بجدول زمني، أو احمِها بالقفل الصارم.</sys:String>
-    <sys:String x:Key="Lists.NewPlaceholder">اسم قائمة الحجب الجديدة</sys:String>
-    <sys:String x:Key="Lists.Create">إنشاء قائمة حجب</sys:String>
-    <sys:String x:Key="Lists.EmptyTitle">أنشئ أول قائمة حجب</sys:String>
-    <sys:String x:Key="Lists.EmptyBody">اكتب اسمًا مثل «التواصل» أو «الألعاب» أسفل القائمة، ثم أضف المواقع والتطبيقات التي تشتّت انتباهك.</sys:String>
+    <sys:String x:Key="Lists.NewPlaceholder">اسم المجموعة (مثل: التواصل)</sys:String>
+    <sys:String x:Key="Lists.Create">إنشاء مجموعة</sys:String>
+    <sys:String x:Key="Lists.EmptyTitle">أنشئ أول مجموعة حجب</sys:String>
+    <sys:String x:Key="Lists.EmptyBody">الحجب على خطوتين: أنشئ أولًا مجموعة لما تريد حجبه معًا، ثم أضف داخلها المواقع والتطبيقات التي تشتّت انتباهك.</sys:String>
+    <sys:String x:Key="Lists.Groups">مجموعات الحظر</sys:String>
+    <sys:String x:Key="Lists.Step1">الخطوة 1 · أنشئ مجموعة</sys:String>
+    <sys:String x:Key="Lists.Step1Body">سمِّها مثلًا «التواصل» أو «الألعاب». لا تكتب المواقع هنا.</sys:String>
+    <sys:String x:Key="Lists.Step2">الخطوة 2 · أضف المواقع والتطبيقات داخلها</sys:String>
+    <sys:String x:Key="Lists.Step2Short">الخطوة 2 · أضف المواقع والتطبيقات</sys:String>
+    <sys:String x:Key="Lists.Step2Body">افتح المجموعة وأضف نطاقات مثل youtube.com أو صفحات أو كلمات أو برامج.</sys:String>
+    <sys:String x:Key="Lists.NameLooksLikeSite">يبدو هذا عنوان موقع. هذا الحقل لاسم المجموعة مثل «التواصل»، وتُضاف المواقع داخل المجموعة في الخطوة التالية.</sys:String>
+    <sys:String x:Key="Lists.ChooseGroup">اختر مجموعة لتضيف إليها المواقع والتطبيقات.</sys:String>
     <sys:String x:Key="Lists.BlockingNow">تفعيل الحجب</sys:String>
     <sys:String x:Key="Lists.TabWeb">المواقع المحجوبة</sys:String>
     <sys:String x:Key="Lists.TabApps">التطبيقات المحجوبة</sys:String>
@@ -204,8 +212,8 @@
     <sys:String x:Key="Lists.LockFor">لمدة {0}</sys:String>
     <sys:String x:Key="Lists.LockForNow">حاليًا</sys:String>
     <sys:String x:Key="Lists.LockNotice">هذه القائمة مقفلة {0}. يمكنك إضافة قواعد جديدة، لكن لا يمكنك الإزالة أو الإيقاف المؤقت أو الحذف.</sys:String>
-    <sys:String x:Key="Lists.RenameTitle">إعادة تسمية القائمة</sys:String>
-    <sys:String x:Key="Lists.NameLabel">اسم القائمة</sys:String>
+    <sys:String x:Key="Lists.RenameTitle">إعادة تسمية المجموعة</sys:String>
+    <sys:String x:Key="Lists.NameLabel">اسم المجموعة</sys:String>
     <sys:String x:Key="Lists.DeleteTitle">حذف «{0}»؟</sys:String>
     <sys:String x:Key="Lists.DeleteBody">ستُحذف قواعدها وكل الجداول الزمنية المرتبطة بها أيضًا، ولا يمكن التراجع عن ذلك.</sys:String>
     <sys:String x:Key="Lists.DeleteConfirm">حذف القائمة</sys:String>

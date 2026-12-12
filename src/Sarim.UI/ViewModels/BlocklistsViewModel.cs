@@ -1,6 +1,7 @@
 ﻿using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Sarim.Core.Desktop;
 using Sarim.Core.Ipc;
 using Sarim.Core.Models;
 using Sarim.UI.Services;
@@ -77,7 +78,7 @@ public sealed partial class BlocklistsViewModel : ObservableObject
     }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasSelection))]
+    [NotifyPropertyChangedFor(nameof(HasSelection), nameof(ShowChooseGroup))]
     [NotifyCanExecuteChangedFor(nameof(RenameListCommand), nameof(DeleteListCommand), nameof(ToggleEnabledCommand),
         nameof(AddWebRuleCommand), nameof(AddAppRuleCommand), nameof(PickRunningAppCommand), nameof(BrowseForAppCommand), nameof(RemoveRuleCommand))]
     public partial BlockListItem? Selected { get; set; }
@@ -105,9 +106,19 @@ public sealed partial class BlocklistsViewModel : ObservableObject
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(CreateListCommand))]
+    [NotifyPropertyChangedFor(nameof(NewListNameLooksLikeSite))]
     public partial string NewListName { get; set; } = "";
 
+    /// <summary>A website typed as a group name: the view shows a gentle reminder but still lets it be created.</summary>
+    public bool NewListNameLooksLikeSite => GroupNameHint.LooksLikeWebAddress(NewListName);
+
     public bool HasSelection => Selected is not null;
+
+    /// <summary>No groups yet: the groups pane is hidden and the empty state carries the "create a group" step.</summary>
+    public bool HasLists => Lists.Count > 0;
+
+    /// <summary>Groups exist but none is selected (Ctrl+click clears the selection).</summary>
+    public bool ShowChooseGroup => HasLists && !HasSelection;
     public string NewWebPlaceholder => L.F("Lists.Example", NewWebType?.Example ?? "");
 
     /// <summary>"Add domain" for whole websites, plain "Add" for the other rule types.</summary>
@@ -125,6 +136,8 @@ public sealed partial class BlocklistsViewModel : ObservableObject
         var selectedId = Selected?.Id;
         Lists.Clear();
         foreach (var list in _app.Data.BlockLists) Lists.Add(new BlockListItem(list));
+        OnPropertyChanged(nameof(HasLists));
+        OnPropertyChanged(nameof(ShowChooseGroup));
         Selected = Lists.FirstOrDefault(l => l.Id == selectedId) ?? Lists.FirstOrDefault();
         RebuildRules();
         UpdateLockState();

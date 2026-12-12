@@ -90,6 +90,9 @@ public sealed partial class SchedulesViewModel : ObservableObject
     [ObservableProperty] public partial bool IsConnected { get; private set; }
 
     public bool HasEditor => Selected is not null || IsEditingNew;
+
+    /// <summary>The schedule list pane is shown only once a schedule exists, so an empty page has no dead column.</summary>
+    public bool HasSchedules => Schedules.Count > 0;
     public string EditorTitle => IsEditingNew ? L.T("Sched.New") : Selected?.Name ?? "";
 
     partial void OnSelectedChanged(ScheduleItem? value)
@@ -126,6 +129,7 @@ public sealed partial class SchedulesViewModel : ObservableObject
         Schedules.Clear();
         foreach (var s in _app.Data.Schedules)
             Schedules.Add(new ScheduleItem(s, _app.Data.BlockListName(s.BlockListId)));
+        OnPropertyChanged(nameof(HasSchedules));
 
         if (!IsEditingNew)
             Selected = Schedules.FirstOrDefault(s => s.Id == selectedId) ?? Schedules.FirstOrDefault();

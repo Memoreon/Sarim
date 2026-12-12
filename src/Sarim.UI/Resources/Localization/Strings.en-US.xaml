@@ -144,10 +144,18 @@
 
     <!-- Blocklists -->
     <sys:String x:Key="Lists.Lead">A blocklist is a set of websites and apps that are blocked together. Turn it on here, run it on a schedule, or lock it.</sys:String>
-    <sys:String x:Key="Lists.NewPlaceholder">New blocklist name</sys:String>
-    <sys:String x:Key="Lists.Create">Create blocklist</sys:String>
-    <sys:String x:Key="Lists.EmptyTitle">Create your first blocklist</sys:String>
-    <sys:String x:Key="Lists.EmptyBody">Type a name such as Social or Games under the list, then add the sites and apps that pull you away.</sys:String>
+    <sys:String x:Key="Lists.NewPlaceholder">Group name (e.g. Social)</sys:String>
+    <sys:String x:Key="Lists.Create">Create group</sys:String>
+    <sys:String x:Key="Lists.EmptyTitle">Create your first blocklist group</sys:String>
+    <sys:String x:Key="Lists.EmptyBody">Blocking works in two steps. First make a group for things you want to block together, then add the websites and apps that pull you away inside it.</sys:String>
+    <sys:String x:Key="Lists.Groups">Blocklist groups</sys:String>
+    <sys:String x:Key="Lists.Step1">Step 1 · Create a group</sys:String>
+    <sys:String x:Key="Lists.Step1Body">Give it a name such as Social or Games. Websites don't go here.</sys:String>
+    <sys:String x:Key="Lists.Step2">Step 2 · Add websites and apps inside it</sys:String>
+    <sys:String x:Key="Lists.Step2Short">Step 2 · Add websites and apps</sys:String>
+    <sys:String x:Key="Lists.Step2Body">Open the group and add domains such as youtube.com, pages, words or programs.</sys:String>
+    <sys:String x:Key="Lists.NameLooksLikeSite">This looks like a website. This box is for the group's name, such as Social; you add websites inside the group next.</sys:String>
+    <sys:String x:Key="Lists.ChooseGroup">Choose a group to add websites and apps to it.</sys:String>
     <sys:String x:Key="Lists.BlockingNow">Blocking now</sys:String>
     <sys:String x:Key="Lists.TabWeb">Blocked websites</sys:String>
     <sys:String x:Key="Lists.TabApps">Blocked apps</sys:String>
@@ -186,8 +194,8 @@
     <sys:String x:Key="Lists.LockFor">for {0}</sys:String>
     <sys:String x:Key="Lists.LockForNow">for now</sys:String>
     <sys:String x:Key="Lists.LockNotice">This blocklist is locked {0}. You can still add rules, but not remove, pause or delete.</sys:String>
-    <sys:String x:Key="Lists.RenameTitle">Rename blocklist</sys:String>
-    <sys:String x:Key="Lists.NameLabel">Blocklist name</sys:String>
+    <sys:String x:Key="Lists.RenameTitle">Rename group</sys:String>
+    <sys:String x:Key="Lists.NameLabel">Group name</sys:String>
     <sys:String x:Key="Lists.DeleteTitle">Delete {0}?</sys:String>
     <sys:String x:Key="Lists.DeleteBody">Its rules and any schedules that use it are deleted too. This can't be undone.</sys:String>
     <sys:String x:Key="Lists.DeleteConfirm">Delete blocklist</sys:String>

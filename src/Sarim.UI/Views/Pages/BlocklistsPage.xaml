@@ -46,6 +46,22 @@
                 </Grid>
             </Border>
         </DataTemplate>
+
+        <!--
+            Gentle reminder under the group-name box when what was typed looks like a website. Advisory only: Create
+            still works, so a group really called "x.com" can be made.
+        -->
+        <DataTemplate x:Key="GroupNameSiteHint" DataType="{x:Type vm:BlocklistsViewModel}">
+            <Border Margin="0,8,0,0" Padding="10,8" Background="{DynamicResource InfoBadgeSurfaceBrush}" CornerRadius="8"
+                    Visibility="{Binding NewListNameLooksLikeSite, Converter={StaticResource BoolToVisible}}">
+                <DockPanel>
+                    <ui:SymbolIcon Margin="0,1,8,0" VerticalAlignment="Top" DockPanel.Dock="Left" FlowDirection="LeftToRight"
+                                   Foreground="{DynamicResource InfoBadgeTextBrush}" Symbol="Info24" />
+                    <TextBlock Style="{StaticResource Caption}" Foreground="{DynamicResource TextFillColorPrimaryBrush}"
+                               Text="{DynamicResource Lists.NameLooksLikeSite}" />
+                </DockPanel>
+            </Border>
+        </DataTemplate>
     </Page.Resources>
 
     <!--
@@ -64,30 +80,64 @@
             <TextBlock Style="{StaticResource PageLead}" Text="{DynamicResource Lists.Lead}" />
         </StackPanel>
 
+        <!--
+            Group first, then websites/apps: the start pane is a card headed "Blocklist groups" with the create-a-group
+            step anchored at its top; the editor beside it is step 2. With no groups yet the pane and its gap collapse
+            and the empty-state card walks through both steps with its own create box.
+            The pane takes 2/7 of the width (240–300 px) so the editor keeps room on narrower windows.
+        -->
         <Grid Grid.Row="1" Margin="0,24,0,0">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="280" />
-                <ColumnDefinition Width="24" />
-                <ColumnDefinition Width="*" />
+                <ColumnDefinition>
+                    <ColumnDefinition.Style>
+                        <Style TargetType="ColumnDefinition">
+                            <Setter Property="Width" Value="2*" />
+                            <Setter Property="MinWidth" Value="240" />
+                            <Setter Property="MaxWidth" Value="300" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding HasLists}" Value="False">
+                                    <Setter Property="Width" Value="0" />
+                                    <Setter Property="MinWidth" Value="0" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </ColumnDefinition.Style>
+                </ColumnDefinition>
+                <ColumnDefinition>
+                    <ColumnDefinition.Style>
+                        <Style TargetType="ColumnDefinition">
+                            <Setter Property="Width" Value="24" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding HasLists}" Value="False">
+                                    <Setter Property="Width" Value="0" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </ColumnDefinition.Style>
+                </ColumnDefinition>
+                <ColumnDefinition Width="5*" />
             </Grid.ColumnDefinitions>
 
-            <!-- Lists -->
+            <!-- Groups pane -->
+            <Border Padding="0" Style="{StaticResource SaudiCard}" Visibility="{Binding HasLists, Converter={StaticResource BoolToVisible}}">
             <DockPanel>
-                <Grid Margin="0,12,0,0" DockPanel.Dock="Bottom">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="Auto" />
-                    </Grid.ColumnDefinitions>
+                <StackPanel Margin="16,14,16,12" DockPanel.Dock="Top">
+                    <TextBlock Style="{StaticResource CardTitle}" Text="{DynamicResource Lists.Groups}" />
+                    <TextBlock Margin="0,10,0,0" Style="{StaticResource Caption}" FontWeight="SemiBold" Foreground="{DynamicResource TextFillColorPrimaryBrush}"
+                               Text="{DynamicResource Lists.Step1}" />
+                    <TextBlock Margin="0,0,0,8" Style="{StaticResource Caption}" Text="{DynamicResource Lists.Step1Body}" />
                     <ui:TextBox AutomationProperties.Name="{DynamicResource Lists.NewPlaceholder}" PlaceholderText="{DynamicResource Lists.NewPlaceholder}"
                                 Text="{Binding NewListName, UpdateSourceTrigger=PropertyChanged}">
                         <ui:TextBox.InputBindings>
                             <KeyBinding Key="Enter" Command="{Binding CreateListCommand}" />
                         </ui:TextBox.InputBindings>
                     </ui:TextBox>
-                    <ui:Button Grid.Column="1" Margin="8,0,0,0" AutomationProperties.Name="{DynamicResource Lists.Create}"
-                               Command="{Binding CreateListCommand}" Icon="{ui:SymbolIcon Add24}" ToolTip="{DynamicResource Lists.Create}" />
-                </Grid>
-                <ui:ListView ItemsSource="{Binding Lists}" SelectedItem="{Binding Selected}"
+                    <ContentControl Content="{Binding}" ContentTemplate="{StaticResource GroupNameSiteHint}" Focusable="False" IsTabStop="False" />
+                    <ui:Button Margin="0,8,0,0" HorizontalAlignment="Stretch" Appearance="Primary"
+                               Command="{Binding CreateListCommand}" Content="{DynamicResource Lists.Create}" Icon="{ui:SymbolIcon Add24}" />
+                </StackPanel>
+                <Border Height="1" Background="{DynamicResource CardStrokeColorDefaultBrush}" DockPanel.Dock="Top" />
+                <ui:ListView Margin="6,8" ItemsSource="{Binding Lists}" SelectedItem="{Binding Selected}"
                              behaviors:KeyCommands.DeleteCommand="{Binding DeleteListCommand}">
                     <ui:ListView.ItemTemplate>
                         <DataTemplate DataType="{x:Type vm:BlockListItem}">
@@ -109,12 +159,54 @@
                     </ui:ListView.ItemTemplate>
                 </ui:ListView>
             </DockPanel>
+            </Border>
 
-            <!-- Empty state -->
-            <StackPanel Grid.Column="2" Margin="0,40,0,0" Visibility="{Binding HasSelection, Converter={StaticResource BoolToCollapsed}}">
+            <!-- Empty state: no groups yet. Both steps spelled out, with the create box right inside step 1. -->
+            <ScrollViewer Grid.Column="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                          Visibility="{Binding HasLists, Converter={StaticResource BoolToCollapsed}}">
+                <Border MaxWidth="640" Margin="0,0,20,0" Padding="24" HorizontalAlignment="Left" VerticalAlignment="Top" Style="{StaticResource SaudiCard}">
+                    <StackPanel>
+                        <ui:SymbolIcon HorizontalAlignment="Left" FontSize="36" FlowDirection="LeftToRight" Foreground="{DynamicResource BrandPrimaryBrush}" Symbol="ShieldAdd24" />
+                        <TextBlock Margin="0,12,0,0" Style="{StaticResource CardTitle}" FontSize="19" Text="{DynamicResource Lists.EmptyTitle}" />
+                        <TextBlock Style="{StaticResource PageLead}" Text="{DynamicResource Lists.EmptyBody}" />
+
+                        <Border Margin="0,20,0,0" Padding="16" BorderBrush="{DynamicResource BrandPrimaryBrush}" BorderThickness="1" CornerRadius="8">
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource BodyText}" FontWeight="SemiBold" Text="{DynamicResource Lists.Step1}" />
+                                <TextBlock Margin="0,2,0,10" Style="{StaticResource Caption}" Text="{DynamicResource Lists.Step1Body}" />
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <ui:TextBox AutomationProperties.Name="{DynamicResource Lists.NewPlaceholder}" PlaceholderText="{DynamicResource Lists.NewPlaceholder}"
+                                                Text="{Binding NewListName, UpdateSourceTrigger=PropertyChanged}">
+                                        <ui:TextBox.InputBindings>
+                                            <KeyBinding Key="Enter" Command="{Binding CreateListCommand}" />
+                                        </ui:TextBox.InputBindings>
+                                    </ui:TextBox>
+                                    <ui:Button Grid.Column="1" Margin="8,0,0,0" MinWidth="128" Padding="14,6" Appearance="Primary"
+                                               Command="{Binding CreateListCommand}" Content="{DynamicResource Lists.Create}" Icon="{ui:SymbolIcon Add24}" />
+                                </Grid>
+                                <ContentControl Content="{Binding}" ContentTemplate="{StaticResource GroupNameSiteHint}" Focusable="False" IsTabStop="False" />
+                            </StackPanel>
+                        </Border>
+
+                        <Border Margin="0,8,0,0" Padding="16" BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="8">
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource BodyText}" FontWeight="SemiBold" Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                           Text="{DynamicResource Lists.Step2}" />
+                                <TextBlock Margin="0,2,0,0" Style="{StaticResource Caption}" Text="{DynamicResource Lists.Step2Body}" />
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </Border>
+            </ScrollViewer>
+
+            <!-- Groups exist but none is selected. -->
+            <StackPanel Grid.Column="2" Margin="0,40,0,0" Visibility="{Binding ShowChooseGroup, Converter={StaticResource BoolToVisible}}">
                 <ui:SymbolIcon HorizontalAlignment="Left" FontSize="36" FlowDirection="LeftToRight" Foreground="{DynamicResource BrandPrimaryBrush}" Symbol="ShieldAdd24" />
-                <TextBlock Margin="0,12,0,0" Style="{StaticResource CardTitle}" FontSize="19" Text="{DynamicResource Lists.EmptyTitle}" />
-                <TextBlock Style="{StaticResource PageLead}" Text="{DynamicResource Lists.EmptyBody}" />
+                <TextBlock Margin="0,12,0,0" Style="{StaticResource PageLead}" Text="{DynamicResource Lists.ChooseGroup}" />
             </StackPanel>
 
             <!-- Editor -->
@@ -132,6 +224,7 @@
                     </Grid.ColumnDefinitions>
                     <StackPanel>
                         <TextBlock Style="{StaticResource EditorTitle}" Text="{Binding Selected.Name}" />
+                        <TextBlock Margin="0,2,0,0" Style="{StaticResource Caption}" Text="{DynamicResource Lists.Step2Short}" />
                         <ui:ToggleSwitch Margin="0,8,0,0" Command="{Binding ToggleEnabledCommand}"
                                          Content="{DynamicResource Lists.BlockingNow}" IsChecked="{Binding Selected.Enabled, Mode=OneWay}" />
                     </StackPanel>
@@ -160,16 +253,16 @@
                         </TabItem.Header>
                         <DockPanel Margin="0,16,0,0">
                             <StackPanel DockPanel.Dock="Top">
-                                <Grid>
+                                <!-- Rule type on its own row, value + Add below, so the value box keeps its width on narrow windows. -->
+                                <ComboBox MinWidth="200" HorizontalAlignment="Left" AutomationProperties.Name="{DynamicResource Lists.RuleTypeA11y}" DisplayMemberPath="Label"
+                                          ItemsSource="{Binding WebRuleTypes}" SelectedItem="{Binding NewWebType}" />
+                                <Grid Margin="0,8,0,0">
                                     <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="Auto" MinWidth="200" />
                                         <ColumnDefinition Width="*" />
                                         <ColumnDefinition Width="Auto" />
                                     </Grid.ColumnDefinitions>
-                                    <ComboBox AutomationProperties.Name="{DynamicResource Lists.RuleTypeA11y}" DisplayMemberPath="Label"
-                                              ItemsSource="{Binding WebRuleTypes}" SelectedItem="{Binding NewWebType}" />
                                     <!-- Domain / URL input is an LTR island even in the Arabic UI. -->
-                                    <ui:TextBox Grid.Column="1" Margin="8,0,0,0" AutomationProperties.Name="{DynamicResource Lists.WebValueA11y}"
+                                    <ui:TextBox AutomationProperties.Name="{DynamicResource Lists.WebValueA11y}"
                                                 FlowDirection="LeftToRight" TextAlignment="Left" NumberSubstitution.Substitution="European"
                                                 PlaceholderText="{Binding NewWebPlaceholder}"
                                                 Text="{Binding NewWebValue, UpdateSourceTrigger=PropertyChanged}">
@@ -177,7 +270,7 @@
                                             <KeyBinding Key="Enter" Command="{Binding AddWebRuleCommand}" />
                                         </ui:TextBox.InputBindings>
                                     </ui:TextBox>
-                                    <ui:Button Grid.Column="2" Margin="8,0,0,0" MinWidth="104" Padding="14,6" Appearance="Primary"
+                                    <ui:Button Grid.Column="1" Margin="8,0,0,0" MinWidth="104" Padding="14,6" Appearance="Primary"
                                                Command="{Binding AddWebRuleCommand}" Content="{Binding AddWebText}" Icon="{ui:SymbolIcon Add24}" />
                                 </Grid>
                                 <TextBlock Margin="0,8,0,12" Style="{StaticResource Caption}" Text="{DynamicResource Lists.WebHint}" />
@@ -186,7 +279,7 @@
                                 <TextBlock Margin="0,8,0,0" Style="{StaticResource SecondaryText}" Text="{DynamicResource Lists.EmptyWeb}"
                                            Visibility="{Binding WebRules.Count, Converter={StaticResource ZeroToVisible}}" />
                                 <ScrollViewer VerticalScrollBarVisibility="Auto">
-                                    <ItemsControl ItemTemplate="{StaticResource RuleRow}" ItemsSource="{Binding WebRules}" />
+                                    <ItemsControl Margin="0,0,16,0" ItemTemplate="{StaticResource RuleRow}" ItemsSource="{Binding WebRules}" />
                                 </ScrollViewer>
                             </Grid>
                         </DockPanel>
@@ -229,7 +322,7 @@
                                 <TextBlock Margin="0,8,0,0" Style="{StaticResource SecondaryText}" Text="{DynamicResource Lists.EmptyApps}"
                                            Visibility="{Binding AppRules.Count, Converter={StaticResource ZeroToVisible}}" />
                                 <ScrollViewer VerticalScrollBarVisibility="Auto">
-                                    <ItemsControl ItemTemplate="{StaticResource RuleRow}" ItemsSource="{Binding AppRules}" />
+                                    <ItemsControl Margin="0,0,16,0" ItemTemplate="{StaticResource RuleRow}" ItemsSource="{Binding AppRules}" />
                                 </ScrollViewer>
                             </Grid>
                         </DockPanel>
