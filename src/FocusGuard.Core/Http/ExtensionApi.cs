@@ -17,7 +17,8 @@ public sealed record ExtensionRulesResponse(
     IReadOnlyList<string> TitleKeywords,
     IReadOnlyList<LockSummary> ActiveLocks,
     DateTimeOffset ServerTimeUtc,
-    int PollIntervalMs = FocusGuardConstants.ExtensionPollIntervalMs);
+    int PollIntervalMs = FocusGuardConstants.ExtensionPollIntervalMs,
+    int HeartbeatTimeoutMs = FocusGuardConstants.ExtensionHeartbeatTimeoutMs);
 
 public sealed record HeartbeatRequest(
     string Browser,
@@ -25,10 +26,19 @@ public sealed record HeartbeatRequest(
     bool IncognitoAllowed,
     string? InstanceId = null);
 
+/// <param name="Accepted">False when the heartbeat does not count towards the browser watchdog.</param>
+/// <param name="Rejection">Why it was not accepted, so the extension can tell the user what to fix.</param>
 public sealed record HeartbeatResponse(
     bool Accepted,
     DateTimeOffset ServerTimeUtc,
-    int HeartbeatTimeoutMs = FocusGuardConstants.ExtensionHeartbeatTimeoutMs);
+    int HeartbeatTimeoutMs = FocusGuardConstants.ExtensionHeartbeatTimeoutMs,
+    HeartbeatRejection? Rejection = null);
+
+public enum HeartbeatRejection
+{
+    /// <summary>The extension may not run in Incognito/InPrivate windows, so it cannot vouch for them.</summary>
+    IncognitoAccessRequired,
+}
 
 /// <summary>Shared secret written to <see cref="FocusGuardPaths.AuthTokenPath"/> and sent by the extension.</summary>
 public static class AuthToken

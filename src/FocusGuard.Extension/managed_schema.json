@@ -1,0 +1,10 @@
+{
+  "type": "object",
+  "properties": {
+    "authToken": {
+      "title": "FocusGuard service token",
+      "description": "Shared secret for http://127.0.0.1:41927. Written by FocusGuard.Service into HKLM\\SOFTWARE\\Policies\\<browser>\\3rdparty\\extensions\\<id>\\policy.",
+      "type": "string"
+    }
+  }
+}

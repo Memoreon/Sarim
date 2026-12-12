@@ -490,3 +490,6 @@ dev-data/
 *.db-shm
 *.sqlite
 
+
+# Extension signing key (keeps the extension ID stable) — never commit
+.keys/

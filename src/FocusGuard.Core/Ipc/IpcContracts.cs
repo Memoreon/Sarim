@@ -83,4 +83,8 @@ public sealed record ServiceStatus(
     bool AnyLockEnforcing,
     IReadOnlyList<LockSummary> Locks,
     int BlockedAttemptsToday,
-    DateTimeOffset ServerTimeUtc);
+    DateTimeOffset ServerTimeUtc,
+    IReadOnlyList<BrowserHeartbeat> Browsers);
+
+/// <param name="Connected">A heartbeat arrived within the timeout, so the browser watchdog leaves it alone.</param>
+public sealed record BrowserHeartbeat(string Browser, bool Connected, DateTimeOffset? LastSeenUtc);

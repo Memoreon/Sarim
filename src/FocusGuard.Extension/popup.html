@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>FocusGuard</title>
+  <link rel="stylesheet" href="ui/tokens.css">
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <header class="bar">
+    <span class="mark" id="mark">FocusGuard</span>
+    <span class="status" id="status" data-mode="starting">Connecting</span>
+  </header>
+
+  <section class="now" id="now">
+    <div id="countdown" hidden>
+      <p class="figure clock" id="clock">0:00</p>
+      <p class="caption" id="clock-caption"></p>
+    </div>
+    <p class="headline" id="headline">Checking with FocusGuard</p>
+    <p class="summary" id="summary"></p>
+  </section>
+
+  <aside class="notice" id="incognito" hidden>
+    <h2 id="incognito-title">Turn on Allow in Incognito</h2>
+    <p id="incognito-detail"></p>
+    <button type="button" id="incognito-button">Open extension settings</button>
+  </aside>
+
+  <aside class="notice" id="offline" hidden>
+    <h2>FocusGuard service isn’t answering</h2>
+    <p>Websites stay blocked until it’s back. If it doesn’t return, restart the FocusGuard service or your computer.</p>
+  </aside>
+
+  <aside class="notice" id="pair" hidden>
+    <h2>Connect this browser</h2>
+    <form class="pair-form" id="pair-form">
+      <p>Paste the line from <code>C:\ProgramData\FocusGuard\auth.token</code>.</p>
+      <label class="row">
+        <span class="visually-hidden">Connection key</span>
+        <input type="password" autocomplete="off" spellcheck="false" placeholder="Connection key" required>
+        <button type="submit">Connect</button>
+      </label>
+      <p class="error" hidden></p>
+    </form>
+  </aside>
+
+  <footer class="foot" id="foot"></footer>
+  <script type="module" src="src/popup-page.js"></script>
+</body>
+</html>

@@ -1,4 +1,4 @@
-﻿using System.Text.Json;
+using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 using FocusGuard.Core;
@@ -59,6 +59,11 @@ public static partial class ExtensionApiEndpoints
             var browser = body.Browser?.Trim().ToLowerInvariant() ?? "";
             if (!BrowserNameRegex().IsMatch(browser) || (body.ExtensionVersion?.Length ?? 0) > 32)
                 return Results.BadRequest();
+
+            // Without incognito access the extension cannot see private windows, so a heartbeat from it does
+            // not prove the browser is covered. Not recording it lets the watchdog close that browser.
+            if (!body.IncognitoAllowed)
+                return Results.Ok(new HeartbeatResponse(false, clock.UtcNow, Rejection: HeartbeatRejection.IncognitoAccessRequired));
 
             tracker.Record(browser);
             return Results.Ok(new HeartbeatResponse(true, clock.UtcNow));

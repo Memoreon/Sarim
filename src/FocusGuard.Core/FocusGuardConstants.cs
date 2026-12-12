@@ -14,6 +14,12 @@ public static class FocusGuardConstants
 
     public const int ExtensionPollIntervalMs = 2000;
     public const int ExtensionHeartbeatTimeoutMs = 6000;
+
+    /// <summary>
+    /// Fixed Chromium extension ID, derived from the public key in the extension's manifest.json "key".
+    /// The matching private key lives in the git-ignored .keys/ folder.
+    /// </summary>
+    public const string ExtensionId = "nchhojnakfljknoeapdbdifkhlfbekee";
 }
 
 public static class FocusGuardPaths

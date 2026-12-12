@@ -26,6 +26,9 @@ public sealed class HeartbeatTracker(ISystemClock clock, TimeSpan? timeout = nul
         return age >= 0 && age < _timeoutMs;
     }
 
+    /// <summary>Every browser that has sent a heartbeat since the service started, sorted by name.</summary>
+    public IReadOnlyList<string> KnownBrowsers => _beats.Keys.Order(StringComparer.Ordinal).ToList();
+
     public DateTimeOffset? LastSeenUtc(string browser) =>
         _beats.TryGetValue(browser.Trim(), out var beat) ? beat.WallClockUtc : null;
 

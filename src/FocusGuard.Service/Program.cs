@@ -1,6 +1,7 @@
 using System.Net;
 using FocusGuard.Core;
 using FocusGuard.Core.Data;
+using FocusGuard.Core.Http;
 using FocusGuard.Service;
 using FocusGuard.Service.Http;
 using Microsoft.Extensions.Hosting.WindowsServices;
@@ -29,7 +30,18 @@ builder.Services.AddFocusGuardService(options, builder.Environment.ContentRootPa
 var app = builder.Build();
 
 await app.Services.GetRequiredService<FocusGuardDatabase>().InitializeAsync();
-_ = app.Services.GetRequiredService<AuthTokenStore>(); // create auth.token before the extension needs it
+var authToken = app.Services.GetRequiredService<AuthTokenStore>(); // create auth.token before the extension needs it
+if (options.PublishExtensionPolicy)
+{
+    try
+    {
+        app.Services.GetRequiredService<ExtensionPolicyPublisher>().Publish(authToken.Token);
+    }
+    catch (Exception ex) when (ex is UnauthorizedAccessException or System.Security.SecurityException or IOException)
+    {
+        app.Logger.LogWarning(ex, "Could not publish the extension token to browser policy; paste it into the extension popup instead.");
+    }
+}
 
 app.MapExtensionApi();
 await app.RunAsync();

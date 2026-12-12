@@ -1,4 +1,5 @@
 using FocusGuard.Core.Data;
+using FocusGuard.Core.Enforcement;
 using FocusGuard.Core.Ipc;
 using FocusGuard.Core.Models;
 using FocusGuard.Core.Tests.Data;
@@ -14,6 +15,7 @@ public class CommandDispatcherTests : DatabaseTestBase
     private readonly FakeClock _clock = new();
     private readonly FakeGuard _guard = new();
     private CommandDispatcher _dispatcher = null!;
+    private HeartbeatTracker _heartbeats = null!;
 
     public override async Task InitializeAsync()
     {
@@ -24,8 +26,9 @@ public class CommandDispatcherTests : DatabaseTestBase
         var logs = new LogRepository(Db);
         var engine = new EnforcementEngine(lists, schedules, locks, logs, _clock, TimeZoneInfo.Utc,
             NullLogger<EnforcementEngine>.Instance);
+        _heartbeats = new HeartbeatTracker(_clock);
         _dispatcher = new CommandDispatcher(lists, schedules, locks, logs, engine, _clock, _guard,
-            new UnlockChallengeStore(_clock), TimeZoneInfo.Utc, NullLogger<CommandDispatcher>.Instance);
+            new UnlockChallengeStore(_clock), _heartbeats, TimeZoneInfo.Utc, NullLogger<CommandDispatcher>.Instance);
     }
 
     private Task<IpcResponse> Send(string command) => _dispatcher.HandleAsync(new IpcRequest(command), CancellationToken.None);
@@ -184,6 +187,22 @@ public class CommandDispatcherTests : DatabaseTestBase
         Assert.True(status.AnyLockEnforcing);
         Assert.True(status.WebBlockActive);
         Assert.Single(status.Locks);
+    }
+
+    [Fact]
+    public async Task Status_reports_extension_heartbeats_per_browser()
+    {
+        _heartbeats.Record("brave");
+        _heartbeats.Record("chrome");
+        _clock.Advance(TimeSpan.FromSeconds(10));
+        _heartbeats.Record("brave");
+
+        var status = (await Send(IpcCommands.GetStatus)).GetPayload<ServiceStatus>()!;
+
+        Assert.Equal(["brave", "chrome"], status.Browsers.Select(b => b.Browser));
+        Assert.True(status.Browsers[0].Connected);
+        Assert.False(status.Browsers[1].Connected);
+        Assert.NotNull(status.Browsers[1].LastSeenUtc);
     }
 
     [Fact]

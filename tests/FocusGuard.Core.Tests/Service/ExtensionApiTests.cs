@@ -122,6 +122,32 @@ public sealed class ExtensionApiTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Heartbeat_without_incognito_access_does_not_count()
+    {
+        // Without incognito access the extension cannot see Incognito windows, so its heartbeat
+        // does not prove the browser is covered; the watchdog must still treat it as missing.
+        var request = Authed(HttpMethod.Post, ExtensionApiRoutes.Heartbeat);
+        request.Content = JsonContent.Create(new HeartbeatRequest("chrome", "1.0.0", IncognitoAllowed: false), options: IpcJson.Options);
+
+        var response = await _http.SendAsync(request);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var body = await response.Content.ReadFromJsonAsync<HeartbeatResponse>(IpcJson.Options);
+        Assert.False(body!.Accepted);
+        Assert.Equal(HeartbeatRejection.IncognitoAccessRequired, body.Rejection);
+        Assert.False(_tracker.IsAlive("chrome"));
+    }
+
+    [Fact]
+    public async Task Rules_response_tells_the_extension_the_heartbeat_timeout()
+    {
+        var response = await _http.SendAsync(Authed(HttpMethod.Get, ExtensionApiRoutes.Rules));
+        var body = await response.Content.ReadFromJsonAsync<ExtensionRulesResponse>(IpcJson.Options);
+
+        Assert.Equal(FocusGuardConstants.ExtensionHeartbeatTimeoutMs, body!.HeartbeatTimeoutMs);
+    }
+
+    [Fact]
     public async Task Heartbeat_with_invalid_browser_name_is_rejected()
     {
         var request = Authed(HttpMethod.Post, ExtensionApiRoutes.Heartbeat);

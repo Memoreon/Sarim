@@ -23,7 +23,7 @@ public interface IIpcRequestHandler
 /// </summary>
 public sealed class CommandDispatcher(BlockListRepository blockLists, ScheduleRepository schedules, LockRepository locks,
     LogRepository logs, EnforcementEngine engine, ISystemClock clock, ISystemEnvironmentGuard guard,
-    UnlockChallengeStore challenges, TimeZoneInfo timeZone, ILogger<CommandDispatcher> logger) : IIpcRequestHandler
+    UnlockChallengeStore challenges, HeartbeatTracker heartbeats, TimeZoneInfo timeZone, ILogger<CommandDispatcher> logger) : IIpcRequestHandler
 {
     private static readonly TimeSpan MaxLockDuration = TimeSpan.FromDays(366);
     private static readonly string ServiceVersion =
@@ -91,7 +91,8 @@ public sealed class CommandDispatcher(BlockListRepository blockLists, ScheduleRe
             snapshot.AnyLockEnforcing,
             snapshot.Locks.Select(LockSummary.From).ToList(),
             await logs.CountSinceAsync(LogKind.Block, localMidnight, ct),
-            clock.UtcNow);
+            clock.UtcNow,
+            heartbeats.KnownBrowsers.Select(b => new BrowserHeartbeat(b, heartbeats.IsAlive(b), heartbeats.LastSeenUtc(b))).ToList());
     }
 
     private async Task<IpcResponse> CreateBlockListAsync(Guid id, CreateBlockListRequest req, CancellationToken ct)

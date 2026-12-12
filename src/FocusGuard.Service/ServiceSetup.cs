@@ -1,6 +1,7 @@
 using FocusGuard.Core;
 using FocusGuard.Core.Data;
 using FocusGuard.Core.Enforcement;
+using FocusGuard.Core.Http;
 using FocusGuard.Core.Time;
 using FocusGuard.Service.Enforcement;
 using FocusGuard.Service.Http;
@@ -23,6 +24,12 @@ public sealed class FocusGuardServiceOptions
 
     public int HttpPort { get; set; } = FocusGuardConstants.HttpPort;
     public string PipeName { get; set; } = FocusGuardConstants.PipeName;
+
+    /// <summary>
+    /// Writes the extension auth token to the HKLM browser policy keys so the extension can read it via
+    /// chrome.storage.managed. Needs admin rights; appsettings.Development.json turns it off.
+    /// </summary>
+    public bool PublishExtensionPolicy { get; set; } = true;
 }
 
 public static class ServiceSetup
@@ -54,6 +61,9 @@ public static class ServiceSetup
         services.AddSingleton(sp => new DohPolicyManager(sp.GetRequiredService<IRegistryStore>(), Path.Combine(dataDirectory, "doh-backup.json")));
         services.AddSingleton<IProcessController, WindowsProcessController>();
         services.AddSingleton<ProcessTerminator>();
+        services.AddSingleton(sp => new BrowserWatchdog(sp.GetRequiredService<ISystemClock>(), sp.GetRequiredService<HeartbeatTracker>()));
+        services.AddSingleton<BrowserWatchdogEnforcer>();
+        services.AddSingleton(sp => new ExtensionPolicyPublisher(sp.GetRequiredService<IRegistryStore>()));
 
         services.AddSingleton(sp => new HeartbeatTracker(sp.GetRequiredService<ISystemClock>()));
         services.AddSingleton(_ => new AuthTokenStore(Path.Combine(dataDirectory, "auth.token")));
