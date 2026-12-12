@@ -1,23 +1,59 @@
 {
   "manifest_version": 3,
-  "name": "FocusGuard",
-  "short_name": "FocusGuard",
-  "version": "0.2.0",
-  "description": "Enforces your FocusGuard block lists in this browser. Works with the FocusGuard app for Windows.",
+  "name": "__MSG_extName__",
+  "short_name": "__MSG_extShortName__",
+  "version": "0.4.0",
+  "description": "__MSG_extDescription__",
+  "default_locale": "ar",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAlWg1lGHwid8uAE2YkMs1Q1OfWPLmsuSMsOktDuEmb/ACD2Ig005aJ7/oZSl0kHYjbWDJZSafWmAAeBtuQ1PRcyMhfCv+kh/GHw1sjqjaXt1GHBjxDgieHxV0HOLzw755oWVqmU+2BRl7cWt3ELy3L6h2oNpP2RqN4J1QWRJ0LSbnLrah4mRXQMJ9ob7xPmRiXYmNnHheq+ZwmRtzCflBbY+YnKC30pbeHwxaEBcae+LOyW3T4SJvSElEbFH5dcByKovKUPeIEhNdNnZ4sfvcqO96JOXWIYER0Au8Ix04RGcWCbRenkqssKgSft2usTRL0ss6e+w4S7yNq7VykMEH2wIDAQAB",
   "minimum_chrome_version": "120",
   "incognito": "spanning",
-  "permissions": ["declarativeNetRequest", "tabs", "alarms", "storage"],
-  "host_permissions": ["<all_urls>"],
-  "background": { "service_worker": "src/background.js", "type": "module" },
-  "storage": { "managed_schema": "managed_schema.json" },
-  "action": {
-    "default_title": "FocusGuard",
-    "default_popup": "popup.html",
-    "default_icon": { "16": "icons/icon-16.png", "32": "icons/icon-32.png" }
+  "permissions": [
+    "declarativeNetRequest",
+    "tabs",
+    "alarms",
+    "storage"
+  ],
+  "host_permissions": [
+    "<all_urls>"
+  ],
+  "background": {
+    "service_worker": "src/background.js",
+    "type": "module"
   },
-  "icons": { "16": "icons/icon-16.png", "32": "icons/icon-32.png", "48": "icons/icon-48.png", "128": "icons/icon-128.png" },
+  "storage": {
+    "managed_schema": "managed_schema.json"
+  },
+  "action": {
+    "default_title": "__MSG_actionTitle__",
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "icons/icon-16.png",
+      "32": "icons/icon-32.png"
+    }
+  },
+  "icons": {
+    "16": "icons/icon-16.png",
+    "32": "icons/icon-32.png",
+    "48": "icons/icon-48.png",
+    "128": "icons/icon-128.png"
+  },
   "web_accessible_resources": [
-    { "resources": ["blocked.html", "blocked.css", "ui/*", "src/*", "icons/*"], "matches": ["<all_urls>"] }
-  ]
+    {
+      "resources": [
+        "blocked.html",
+        "blocked.css",
+        "ui/*",
+        "src/*",
+        "icons/*",
+        "assets/*"
+      ],
+      "matches": [
+        "<all_urls>"
+      ]
+    }
+  ],
+  "content_security_policy": {
+    "extension_pages": "script-src 'self'; object-src 'self'"
+  }
 }

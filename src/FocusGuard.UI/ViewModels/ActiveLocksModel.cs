@@ -1,8 +1,7 @@
-using System.Collections.ObjectModel;
+﻿using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using FocusGuard.Core.Ipc;
 using FocusGuard.Core.Models;
-using FocusGuard.Core.Time;
 using FocusGuard.UI.Services;
 using Wpf.Ui.Controls;
 
@@ -34,26 +33,26 @@ public sealed partial class LockItemViewModel(long id) : ObservableObject
         RemainingSeconds = summary.RemainingSeconds;
         OnPropertyChanged(nameof(CanRemove));
 
-        var target = summary.Type == LockType.FrozenTurkey ? "the whole PC" : data.BlockListName(summary.BlockListId);
+        var target = summary.Type == LockType.FrozenTurkey ? L.T("Lock.WholePc") : data.BlockListName(summary.BlockListId);
         (Title, Icon) = summary.Type switch
         {
-            LockType.Timer => ($"{target}, timer lock", SymbolRegular.Timer24),
-            LockType.RandomText => ($"{target}, random-text lock", SymbolRegular.Keyboard24),
-            LockType.Restart => ($"{target}, locked until restart", SymbolRegular.ArrowClockwise24),
-            LockType.Schedule => ($"{data.ScheduleName(summary.ScheduleId)}, schedule lock", SymbolRegular.CalendarLtr24),
-            LockType.FrozenTurkey => ("Frozen Turkey: the whole PC", SymbolRegular.WeatherSnowflake24),
+            LockType.Timer => (L.F("Lock.TitleTimer", target), SymbolRegular.Timer24),
+            LockType.RandomText => (L.F("Lock.TitleRandom", target), SymbolRegular.Keyboard24),
+            LockType.Restart => (L.F("Lock.TitleRestart", target), SymbolRegular.ArrowClockwise24),
+            LockType.Schedule => (L.F("Lock.TitleSchedule", data.ScheduleName(summary.ScheduleId)), SymbolRegular.CalendarLtr24),
+            LockType.FrozenTurkey => (L.T("Lock.TitleFrozen"), SymbolRegular.WeatherSnowflake24),
             _ => (target, SymbolRegular.LockClosed24),
         };
 
-        Countdown = summary.RemainingSeconds is { } secs ? DurationText.Clock(TimeSpan.FromSeconds(secs)) : "";
+        Countdown = summary.RemainingSeconds is { } secs ? L.Clock(TimeSpan.FromSeconds(secs)) : "";
         Detail = (summary.Type, summary.IsEnforcing, summary.RemainingSeconds) switch
         {
-            (LockType.Schedule, false, _) => "Waiting for the next scheduled block. You can remove it until then.",
-            (LockType.Schedule, true, { } s) => $"Protected for this scheduled block, {DurationText.Words(TimeSpan.FromSeconds(s))} left.",
-            (LockType.Restart, _, _) => "Ends the next time Windows restarts.",
-            (LockType.RandomText, _, null) => "Stays on until you type the unlock text.",
-            (LockType.RandomText, _, { } s) => $"Ends in {DurationText.Words(TimeSpan.FromSeconds(s))}, or earlier by typing the unlock text.",
-            (_, _, { } s) => $"Ends in {DurationText.Words(TimeSpan.FromSeconds(s))}.",
+            (LockType.Schedule, false, _) => L.T("Lock.DetailScheduleWaiting"),
+            (LockType.Schedule, true, { } s) => L.F("Lock.DetailScheduleActive", L.Words(TimeSpan.FromSeconds(s))),
+            (LockType.Restart, _, _) => L.T("Lock.DetailRestart"),
+            (LockType.RandomText, _, null) => L.T("Lock.DetailRandomOpen"),
+            (LockType.RandomText, _, { } s) => L.F("Lock.DetailRandomTimed", L.Words(TimeSpan.FromSeconds(s))),
+            (_, _, { } s) => L.F("Lock.DetailEndsIn", L.Words(TimeSpan.FromSeconds(s))),
             _ => "",
         };
     }
@@ -69,6 +68,7 @@ public sealed class ActiveLocksModel
         _data = data;
         monitor.Updated += (_, _) => Sync(monitor.Status);
         data.Changed += (_, _) => Sync(monitor.Status);
+        LocalizationService.Instance.LanguageChanged += (_, _) => Sync(monitor.Status);
     }
 
     public ObservableCollection<LockItemViewModel> Items { get; } = [];

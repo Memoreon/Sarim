@@ -1,0 +1,18 @@
+{
+  "extName": {
+    "message": "صَارِم — Sarim",
+    "description": "Extension name shown in the browser."
+  },
+  "extShortName": {
+    "message": "صَارِم",
+    "description": "Short extension name."
+  },
+  "extDescription": {
+    "message": "يطبّق قوائم الحجب من صَارِم في هذا المتصفح، ويعمل مع تطبيق صَارِم لنظام Windows.",
+    "description": "Extension description."
+  },
+  "actionTitle": {
+    "message": "صَارِم — حالة الحماية",
+    "description": "Toolbar button tooltip."
+  }
+}

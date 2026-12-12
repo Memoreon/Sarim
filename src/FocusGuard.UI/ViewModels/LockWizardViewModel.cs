@@ -1,8 +1,7 @@
-using CommunityToolkit.Mvvm.ComponentModel;
+﻿using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using FocusGuard.Core.Ipc;
 using FocusGuard.Core.Models;
-using FocusGuard.Core.Time;
 using FocusGuard.UI.Services;
 
 namespace FocusGuard.UI.ViewModels;
@@ -30,20 +29,18 @@ public sealed partial class LockWizardViewModel : ObservableObject
         var targets = new List<LockTarget>();
         foreach (var list in app.Data.BlockLists)
         {
-            var rules = list.Rules.Count;
             targets.Add(new LockTarget(LockTargetKind.BlockList, list.Id, null, list.Name,
-                $"Blocklist with {rules} {(rules == 1 ? "rule" : "rules")}. It blocks for the whole lock, even if it's paused or outside its schedule.",
+                L.Plural("Wiz.TargetListDetail", list.Rules.Count),
                 !status.IsBlockListEditable(list.Id) && status is not null));
         }
         foreach (var schedule in app.Data.Schedules)
         {
             var listName = app.Data.BlockListName(schedule.BlockListId);
             targets.Add(new LockTarget(LockTargetKind.Schedule, schedule.BlockListId, schedule.Id, schedule.Name,
-                $"Schedule for {listName}. The schedule can't be edited and {listName} blocks for the whole lock, not just its scheduled hours.",
+                L.F("Wiz.TargetScheduleDetail", listName),
                 !status.IsBlockListEditable(schedule.BlockListId) && status is not null));
         }
-        targets.Add(new LockTarget(LockTargetKind.Everything, null, null, "All blocklists and schedules",
-            "Nothing can be edited, paused or deleted. Blocklists keep following their own on/off state and schedules.", false));
+        targets.Add(new LockTarget(LockTargetKind.Everything, null, null, L.T("Wiz.TargetAll"), L.T("Wiz.TargetAllDetail"), false));
 
         Targets = targets;
         SelectedTarget = targets.FirstOrDefault(t => t.Kind != LockTargetKind.Everything && !t.AlreadyLocked) ?? targets[0];
@@ -53,9 +50,11 @@ public sealed partial class LockWizardViewModel : ObservableObject
 
     public IReadOnlyList<DurationPreset> Presets { get; } =
     [
-        new("30 minutes", 30), new("1 hour", 60), new("2 hours", 120), new("4 hours", 240),
-        new("1 day", 1440), new("1 week", 10080),
+        Preset(30), Preset(60), Preset(120), Preset(240), Preset(1440),
+        new(L.T("Wiz.PresetWeek"), 10080),
     ];
+
+    private static DurationPreset Preset(int minutes) => new(L.Words(TimeSpan.FromMinutes(minutes)), minutes);
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsTargetStep), nameof(IsKindStep), nameof(IsDetailsStep), nameof(IsReviewStep), nameof(StepText), nameof(NextText), nameof(Summary))]
@@ -67,27 +66,27 @@ public sealed partial class LockWizardViewModel : ObservableObject
     public partial LockTarget? SelectedTarget { get; set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsTimer), nameof(IsRandomText), nameof(IsRestart), nameof(ShowsDuration), nameof(AcknowledgeText))]
+    [NotifyPropertyChangedFor(nameof(IsTimer), nameof(IsRandomText), nameof(IsRestart), nameof(ShowsDuration), nameof(AcknowledgeText), nameof(DurationOutOfRange))]
     [NotifyCanExecuteChangedFor(nameof(NextCommand))]
     public partial WizardLockKind Kind { get; set; } = WizardLockKind.Timer;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(DurationLabel), nameof(ShowsDuration))]
+    [NotifyPropertyChangedFor(nameof(DurationLabel), nameof(ShowsDuration), nameof(DurationOutOfRange))]
     [NotifyCanExecuteChangedFor(nameof(NextCommand))]
     public partial bool RandomTextAlsoTimed { get; set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(DurationLabel))]
+    [NotifyPropertyChangedFor(nameof(DurationLabel), nameof(DurationOutOfRange))]
     [NotifyCanExecuteChangedFor(nameof(NextCommand))]
     public partial double? Days { get; set; } = 0;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(DurationLabel))]
+    [NotifyPropertyChangedFor(nameof(DurationLabel), nameof(DurationOutOfRange))]
     [NotifyCanExecuteChangedFor(nameof(NextCommand))]
     public partial double? Hours { get; set; } = 1;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(DurationLabel))]
+    [NotifyPropertyChangedFor(nameof(DurationLabel), nameof(DurationOutOfRange))]
     [NotifyCanExecuteChangedFor(nameof(NextCommand))]
     public partial double? Minutes { get; set; } = 0;
 
@@ -102,8 +101,8 @@ public sealed partial class LockWizardViewModel : ObservableObject
     public bool IsKindStep => Step == 1;
     public bool IsDetailsStep => Step == 2;
     public bool IsReviewStep => Step == 3;
-    public string StepText => $"Step {Step + 1} of {StepCount}";
-    public string NextText => IsReviewStep ? "Start lock" : "Next";
+    public string StepText => L.F("Wiz.Step", Step + 1, StepCount);
+    public string NextText => L.T(IsReviewStep ? "Wiz.Start" : "Common.Next");
 
     public bool IsTimer { get => Kind == WizardLockKind.Timer; set { if (value) Kind = WizardLockKind.Timer; } }
     public bool IsRandomText { get => Kind == WizardLockKind.RandomText; set { if (value) Kind = WizardLockKind.RandomText; } }
@@ -113,7 +112,10 @@ public sealed partial class LockWizardViewModel : ObservableObject
 
     public TimeSpan Duration => TimeSpan.FromDays(Days ?? 0) + TimeSpan.FromHours(Hours ?? 0) + TimeSpan.FromMinutes(Minutes ?? 0);
 
-    public string DurationLabel => Duration > TimeSpan.Zero ? DurationText.Words(Duration) : "Choose how long";
+    public string DurationLabel => Duration > TimeSpan.Zero ? L.Words(Duration) : L.T("Wiz.ChooseHowLong");
+
+    /// <summary>Shown under the duration inputs when the value is outside 1 minute – 365 days.</summary>
+    public bool DurationOutOfRange => ShowsDuration && (Duration < TimeSpan.FromMinutes(1) || Duration > TimeSpan.FromDays(365));
 
     public string Summary
     {
@@ -121,26 +123,25 @@ public sealed partial class LockWizardViewModel : ObservableObject
         {
             var target = SelectedTarget switch
             {
-                { Kind: LockTargetKind.Everything } => "All blocklists and schedules",
-                { Kind: LockTargetKind.Schedule } t => $"The {t.Title} schedule and {_app.Data.BlockListName(t.BlockListId)}",
-                { } t => t.Title,
+                { Kind: LockTargetKind.Everything } => L.T("Wiz.TargetAll"),
+                { Kind: LockTargetKind.Schedule } t => L.F("Wiz.TargetSchedule", t.Title, _app.Data.BlockListName(t.BlockListId)),
+                { } t => L.F("Wiz.TargetList", t.Title),
                 null => "",
             };
-            var verb = SelectedTarget?.Kind == LockTargetKind.Everything ? "can't be edited" : "will be blocked and can't be edited";
-            return Kind switch
+            // "Edit" variants for Everything (nothing extra gets blocked); "Block" variants for a list or schedule.
+            var suffix = SelectedTarget?.Kind == LockTargetKind.Everything ? "Edit" : "Block";
+            var key = Kind switch
             {
-                WizardLockKind.Timer => $"{target} {verb} for {DurationText.Words(Duration)}. Nothing ends it early, including restarting or changing the clock.",
-                WizardLockKind.Restart => $"{target} {verb} until Windows restarts.",
-                WizardLockKind.RandomText when RandomTextAlsoTimed =>
-                    $"{target} {verb} for {DurationText.Words(Duration)}. To end it sooner you'll have to type a {RandomTextLength}-character random code by hand.",
-                _ => $"{target} {verb} until you type a {RandomTextLength}-character random code by hand. Copy and paste won't work.",
+                WizardLockKind.Timer => "Wiz.SumTimer",
+                WizardLockKind.Restart => "Wiz.SumRestart",
+                WizardLockKind.RandomText when RandomTextAlsoTimed => "Wiz.SumRandomTimed",
+                _ => "Wiz.SumRandom",
             };
+            return L.F(key + suffix, target, L.Words(Duration), RandomTextLength);
         }
     }
 
-    public string AcknowledgeText => Kind == WizardLockKind.RandomText
-        ? "I understand the only way to end it early is typing the code by hand."
-        : "I understand I can't end this lock early.";
+    public string AcknowledgeText => L.T(Kind == WizardLockKind.RandomText ? "Wiz.AckRandom" : "Wiz.Ack");
 
     public string ResultSummary { get; private set; } = "";
 
@@ -210,11 +211,11 @@ public sealed partial class LockWizardViewModel : ObservableObject
         }
         catch (ServiceUnavailableException)
         {
-            Error = "The FocusGuard service isn't reachable, so no lock was created.";
+            Error = L.T("Wiz.ErrUnavailable");
         }
         catch (ServiceRequestException ex)
         {
-            Error = ex.Message;
+            Error = ServiceErrors.Describe(ex);
         }
         finally
         {

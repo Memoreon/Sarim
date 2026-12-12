@@ -1,4 +1,5 @@
 // DOM helpers shared by blocked.html and popup.html.
+import { t } from '../src/i18n.js';
 
 export function send(message) {
   return chrome.runtime.sendMessage(message);
@@ -20,9 +21,7 @@ export function wirePairForm(form, onPaired) {
       onPaired?.(result.state);
       return;
     }
-    error.textContent = result?.error === 'invalid'
-      ? 'That isn’t a connection key. Copy the whole line from auth.token.'
-      : 'FocusGuard didn’t accept this key. Check that the service is running and the key is current.';
+    error.textContent = t(result?.error === 'invalid' ? 'pair.invalid' : 'pair.rejected');
     error.hidden = false;
   });
 }
@@ -31,6 +30,7 @@ export function wireIncognitoButton(button) {
   button.addEventListener('click', () => send({ type: 'openExtensionSettings' }));
 }
 
+/** The browser's own name for private windows, in the UI language. */
 export function incognitoNoun(browser) {
-  return browser === 'edge' ? 'InPrivate' : browser === 'brave' ? 'Private' : 'Incognito';
+  return t(`incognito.${browser === 'edge' ? 'InPrivate' : browser === 'brave' ? 'Private' : 'Incognito'}`);
 }

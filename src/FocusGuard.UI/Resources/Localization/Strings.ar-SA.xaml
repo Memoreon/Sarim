@@ -1,0 +1,443 @@
+<!--
+    واجهة صَارِم بالعربية (الافتراضية). كل مفتاح هنا يقابله مفتاح في Strings.en-US.xaml.
+    الصيغ المركّبة تستخدم {0}، {1}…؛ ومفاتيح العدد تستخدم اللواحق .0/.1/.2/.Few (3–10)/.Many (11+)/.Other (انظر L.Plural).
+    الأسماء التي يكتبها المستخدم تُحاط بـ «» داخل الجمل. &#x202A; … &#x202C; تُبقي الرموز التقنية من اليسار لليمين.
+-->
+<ResourceDictionary
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:sys="clr-namespace:System;assembly=System.Runtime">
+
+    <!-- الهوية -->
+    <sys:String x:Key="Brand.Name">صَارِم</sys:String>
+    <sys:String x:Key="Brand.Secondary">Sarim</sys:String>
+    <sys:String x:Key="Brand.Lockup">صَارِم — Sarim</sys:String>
+    <sys:String x:Key="Brand.Tagline">تركيزك… بحزم.</sys:String>
+    <sys:String x:Key="App.ErrorTitle">واجه صَارِم مشكلة</sys:String>
+
+    <!-- اللغات (تُعرض دائمًا بلغتها) -->
+    <sys:String x:Key="Lang.Arabic">العربية</sys:String>
+    <sys:String x:Key="Lang.English">English</sys:String>
+
+    <!-- التنقل -->
+    <sys:String x:Key="Nav.Dashboard">لوحة التحكم</sys:String>
+    <sys:String x:Key="Nav.Blocklists">قوائم الحجب</sys:String>
+    <sys:String x:Key="Nav.Schedules">الجداول الزمنية</sys:String>
+    <sys:String x:Key="Nav.Locks">القفل الصارم</sys:String>
+    <sys:String x:Key="Nav.Settings">الإعدادات</sys:String>
+
+    <!-- حالة الاتصال -->
+    <sys:String x:Key="Conn.Connecting">جارٍ الاتصال…</sys:String>
+    <sys:String x:Key="Conn.Unreachable">الخدمة غير متاحة</sys:String>
+    <sys:String x:Key="Conn.Locked">متصل · القفل الصارم مُفعّل</sys:String>
+    <sys:String x:Key="Conn.Connected">متصل</sys:String>
+
+    <!-- شارات حالة الجلسة -->
+    <sys:String x:Key="Status.Ready">جاهز للتركيز</sys:String>
+    <sys:String x:Key="Status.Protected">الحماية نشطة</sys:String>
+    <sys:String x:Key="Status.Locked">القفل الصارم مُفعّل</sys:String>
+    <sys:String x:Key="Status.Offline">الخدمة غير متصلة</sys:String>
+    <sys:String x:Key="Status.Connecting">جارٍ الاتصال</sys:String>
+
+    <!-- شريط المهام -->
+    <sys:String x:Key="Tray.Tooltip">صَارِم</sys:String>
+    <sys:String x:Key="Tray.TooltipFormat">صَارِم — {0}</sys:String>
+    <sys:String x:Key="Tray.Open">فتح صَارِم</sys:String>
+    <sys:String x:Key="Tray.StatusFormat">حالة الجلسة: {0}</sys:String>
+    <sys:String x:Key="Tray.Pause">إيقاف مؤقت</sys:String>
+    <sys:String x:Key="Tray.Locks">القفل الصارم</sys:String>
+    <sys:String x:Key="Tray.Exit">إنهاء</sys:String>
+    <sys:String x:Key="Pause.ConfirmTitle">إيقاف الحجب مؤقتًا؟</sys:String>
+    <sys:String x:Key="Pause.ConfirmBody">ستتوقف كل قوائم الحجب المفعّلة الآن، وتبقى الجداول الزمنية تعمل في مواعيدها المعتادة.</sys:String>
+    <sys:String x:Key="Pause.Confirm">إيقاف مؤقت</sys:String>
+    <sys:String x:Key="Pause.Done">تم إيقاف الحجب مؤقتًا</sys:String>
+    <sys:String x:Key="Pause.Nothing">لا يوجد ما يُوقَف</sys:String>
+    <sys:String x:Key="Pause.NothingBody">لا توجد قائمة حجب مفعّلة الآن.</sys:String>
+
+    <!-- عام -->
+    <sys:String x:Key="Common.Cancel">إلغاء</sys:String>
+    <sys:String x:Key="Common.Add">إضافة</sys:String>
+    <sys:String x:Key="Common.Delete">حذف</sys:String>
+    <sys:String x:Key="Common.Rename">إعادة تسمية</sys:String>
+    <sys:String x:Key="Common.Back">رجوع</sys:String>
+    <sys:String x:Key="Common.Next">التالي</sys:String>
+    <sys:String x:Key="Common.Locked">مقفلة</sys:String>
+    <sys:String x:Key="Common.Refresh">تحديث</sys:String>
+
+    <!-- لوحة التحكم -->
+    <sys:String x:Key="Dash.HeroConnecting">جارٍ الاتصال بخدمة صَارِم…</sys:String>
+    <sys:String x:Key="Dash.HeroUnreachable">تعذّر الوصول إلى خدمة صَارِم.</sys:String>
+    <sys:String x:Key="Dash.HeroUnreachableDetail">يستمر الحجب ما دامت الخدمة مثبّتة وتعمل. افتح الإعدادات لعرض التشخيص.</sys:String>
+    <sys:String x:Key="Dash.HeroBlockingOn">الحجب يعمل، ولا يوجد قفل صارم.</sys:String>
+    <sys:String x:Key="Dash.HeroIdle">لا يوجد حجب ولا قفل الآن.</sys:String>
+    <sys:String x:Key="Dash.HeroUnlocked">غير مقفل</sys:String>
+    <sys:String x:Key="Dash.HeroUnlockedDetail">يمكنك تعديل أي قائمة حجب أو إيقافها. ابدأ جلسة تركيز أو فعّل القفل الصارم حين تريد الالتزام.</sys:String>
+    <sys:String x:Key="Dash.SubjectFrozen">تجميد الجهاز مُفعّل، وسيبقى جهازك مقفلًا</sys:String>
+    <sys:String x:Key="Dash.SubjectAll">جميع قوائم الحجب مقفلة</sys:String>
+    <sys:String x:Key="Dash.SubjectList">قائمة «{0}» مقفلة</sys:String>
+    <sys:String x:Key="Dash.HeroLineFor">{0} · الوقت المتبقي</sys:String>
+    <sys:String x:Key="Dash.HeroLineEnd">{0}.</sys:String>
+    <sys:String x:Key="Dash.UntilRestart">حتى إعادة التشغيل</sys:String>
+    <sys:String x:Key="Dash.UntilCode">حتى تكتب رمز الفتح</sys:String>
+    <sys:String x:Key="Dash.ManyLocks.2">قفلان نشطان. لا يمكن تعديل القوائم المقفلة أو إيقافها أو حذفها حتى ينتهيا.</sys:String>
+    <sys:String x:Key="Dash.ManyLocks.Few">{0} أقفال نشطة. لا يمكن تعديل القوائم المقفلة أو إيقافها أو حذفها حتى تنتهي.</sys:String>
+    <sys:String x:Key="Dash.ManyLocks.Many">{0} قفلًا نشطًا. لا يمكن تعديل القوائم المقفلة أو إيقافها أو حذفها حتى تنتهي.</sys:String>
+    <sys:String x:Key="Dash.ManyLocks.Other">{0} قفل نشط. لا يمكن تعديل القوائم المقفلة أو إيقافها أو حذفها حتى تنتهي.</sys:String>
+    <sys:String x:Key="Dash.OneLock">لا يمكن تعديل القوائم المقفلة أو إيقافها أو حذفها حتى ينتهي القفل، لكن يمكنك إضافة قواعد جديدة.</sys:String>
+    <sys:String x:Key="Dash.RemainingTime">الوقت المتبقي</sys:String>
+    <sys:String x:Key="Dash.StatLocks">الأقفال النشطة</sys:String>
+    <sys:String x:Key="Dash.StatLocksCaption.0">لا أقفال مُطبَّقة</sys:String>
+    <sys:String x:Key="Dash.StatLocksCaption.1">قفل مُطبَّق</sys:String>
+    <sys:String x:Key="Dash.StatLocksCaption.2">قفلان مُطبَّقان</sys:String>
+    <sys:String x:Key="Dash.StatLocksCaption.Few">أقفال مُطبَّقة</sys:String>
+    <sys:String x:Key="Dash.StatLocksCaption.Many">قفلًا مُطبَّقًا</sys:String>
+    <sys:String x:Key="Dash.StatLocksCaption.Other">قفل مُطبَّق</sys:String>
+    <sys:String x:Key="Dash.StatBlocked">محاولات محجوبة اليوم</sys:String>
+    <sys:String x:Key="Dash.WebOn">حجب المواقع يعمل</sys:String>
+    <sys:String x:Key="Dash.WebOff">حجب المواقع متوقف</sys:String>
+    <sys:String x:Key="Dash.StatBrowsers">إضافة المتصفح</sys:String>
+    <sys:String x:Key="Dash.BrowsersNone">لم يتصل أي متصفح بعد</sys:String>
+    <sys:String x:Key="Dash.BrowsersOf.1">من متصفح واحد مثبّتة فيه الإضافة</sys:String>
+    <sys:String x:Key="Dash.BrowsersOf.2">من متصفحَين مثبّتة فيهما الإضافة</sys:String>
+    <sys:String x:Key="Dash.BrowsersOf.Few">من {0} متصفحات مثبّتة فيها الإضافة</sys:String>
+    <sys:String x:Key="Dash.BrowsersOf.Many">من {0} متصفحًا مثبّتة فيها الإضافة</sys:String>
+    <sys:String x:Key="Dash.BrowsersOf.Other">من {0} متصفح مثبّتة فيها الإضافة</sys:String>
+    <sys:String x:Key="Dash.QuickStart">ابدأ بسرعة</sys:String>
+    <sys:String x:Key="Dash.SessionTitle">جلسة تركيز</sys:String>
+    <sys:String x:Key="Dash.SessionBody">جلسة على طريقة بومودورو: تُحجب قائمة واحدة للمدة التي تحددها، وتُقفل فلا يمكنك إيقافها في منتصفها.</sys:String>
+    <sys:String x:Key="Dash.Blocklist">قائمة الحجب</sys:String>
+    <sys:String x:Key="Dash.Minutes">الدقائق</sys:String>
+    <sys:String x:Key="Dash.SessionListA11y">قائمة الحجب لجلسة التركيز</sys:String>
+    <sys:String x:Key="Dash.SessionMinutesA11y">مدة الجلسة بالدقائق</sys:String>
+    <sys:String x:Key="Dash.SessionNoLists">أنشئ قائمة حجب أولًا لتبدأ جلسة تركيز.</sys:String>
+    <sys:String x:Key="Dash.StartSession">بدء التركيز</sys:String>
+    <sys:String x:Key="Dash.FreezeTitle">تجميد الجهاز</sys:String>
+    <sys:String x:Key="Dash.FreezeBody">اقفل الجهاز بالكامل لفترة. يُقفل من جديد كلما سجّلت الدخول حتى ينتهي الوقت.</sys:String>
+    <sys:String x:Key="Dash.FreezeButton">اقفل جهازي…</sys:String>
+    <sys:String x:Key="Dash.ActiveLocks">الأقفال النشطة</sys:String>
+    <sys:String x:Key="Dash.NoLocks">لا توجد أقفال الآن. فعّل القفل الصارم على قائمة حجب حين تريد الالتزام بها.</sys:String>
+    <sys:String x:Key="Dash.SessionDoneTitle">انتهت جلسة التركيز</sys:String>
+    <sys:String x:Key="Dash.SessionDoneBody">خذ استراحة خمس دقائق، ثم ابدأ الجلسة التالية.</sys:String>
+    <sys:String x:Key="Dash.SessionConfirmTitle">بدء جلسة تركيز؟</sys:String>
+    <sys:String x:Key="Dash.SessionConfirmBody">ستُحجب قائمة «{0}» وتُقفل لمدة {1}، ولا يمكن إيقافها قبل انتهائها.</sys:String>
+    <sys:String x:Key="Dash.SessionStarted">بدأت جلسة التركيز</sys:String>
+    <sys:String x:Key="Dash.FreezeDialogTitle">تجميد الجهاز؟</sys:String>
+    <sys:String x:Key="Dash.FreezeDialogBody">سيُقفل جهازك فورًا، ويُقفل مجددًا في كل مرة تسجّل فيها الدخول حتى ينتهي الوقت. لا توجد طريقة لإنهائه مبكرًا.</sys:String>
+    <sys:String x:Key="Dash.FreezeDevTitle">وضع المطوّر</sys:String>
+    <sys:String x:Key="Dash.FreezeDevBody">سيُسجَّل القفل، لكن هذا الإصدار لن يقفل الشاشة (إصدار تصحيح أو وجود الملف &#x202A;DEV_BYPASS.flag&#x202C;).</sys:String>
+    <sys:String x:Key="Dash.FreezeConfirm">اقفل جهازي</sys:String>
+    <sys:String x:Key="Dash.FreezeStarted">بدأ تجميد الجهاز</sys:String>
+
+    <!-- صفوف الأقفال -->
+    <sys:String x:Key="Lock.WholePc">الجهاز بالكامل</sys:String>
+    <sys:String x:Key="Lock.TitleTimer">«{0}» — قفل مؤقّت</sys:String>
+    <sys:String x:Key="Lock.TitleRandom">«{0}» — قفل بنص عشوائي</sys:String>
+    <sys:String x:Key="Lock.TitleRestart">«{0}» — مقفلة حتى إعادة التشغيل</sys:String>
+    <sys:String x:Key="Lock.TitleSchedule">«{0}» — قفل جدول زمني</sys:String>
+    <sys:String x:Key="Lock.TitleFrozen">تجميد الجهاز: الجهاز بالكامل</sys:String>
+    <sys:String x:Key="Lock.DetailScheduleWaiting">بانتظار فترة الحجب المجدولة التالية، ويمكنك إزالته حتى ذلك الحين.</sys:String>
+    <sys:String x:Key="Lock.DetailScheduleActive">محمي طوال فترة الحجب الحالية، والمتبقي {0}.</sys:String>
+    <sys:String x:Key="Lock.DetailRestart">ينتهي عند إعادة تشغيل Windows في المرة القادمة.</sys:String>
+    <sys:String x:Key="Lock.DetailRandomOpen">يبقى مُفعّلًا حتى تكتب نص الفتح.</sys:String>
+    <sys:String x:Key="Lock.DetailRandomTimed">ينتهي بعد {0}، أو قبل ذلك إن كتبت نص الفتح.</sys:String>
+    <sys:String x:Key="Lock.DetailEndsIn">ينتهي بعد {0}.</sys:String>
+
+    <!-- أسماء بديلة -->
+    <sys:String x:Key="Data.Everything">كل القوائم</sys:String>
+    <sys:String x:Key="Data.BlocklistN">قائمة الحجب {0}</sys:String>
+    <sys:String x:Key="Data.ScheduleN">الجدول {0}</sys:String>
+
+    <!-- قوائم الحجب -->
+    <sys:String x:Key="Lists.Lead">قائمة الحجب مجموعة مواقع وتطبيقات تُحجب معًا. فعّلها من هنا، أو اربطها بجدول زمني، أو احمِها بالقفل الصارم.</sys:String>
+    <sys:String x:Key="Lists.NewPlaceholder">اسم قائمة الحجب الجديدة</sys:String>
+    <sys:String x:Key="Lists.Create">إنشاء قائمة حجب</sys:String>
+    <sys:String x:Key="Lists.EmptyTitle">أنشئ أول قائمة حجب</sys:String>
+    <sys:String x:Key="Lists.EmptyBody">اكتب اسمًا مثل «التواصل» أو «الألعاب» أسفل القائمة، ثم أضف المواقع والتطبيقات التي تشتّت انتباهك.</sys:String>
+    <sys:String x:Key="Lists.BlockingNow">تفعيل الحجب</sys:String>
+    <sys:String x:Key="Lists.TabWeb">المواقع المحجوبة</sys:String>
+    <sys:String x:Key="Lists.TabApps">التطبيقات المحجوبة</sys:String>
+    <sys:String x:Key="Lists.RuleTypeA11y">نوع القاعدة</sys:String>
+    <sys:String x:Key="Lists.WebValueA11y">الموقع أو الصفحة أو الكلمة</sys:String>
+    <sys:String x:Key="Lists.AddDomain">إضافة نطاق</sys:String>
+    <sys:String x:Key="Lists.AddApp">إضافة تطبيق</sys:String>
+    <sys:String x:Key="Lists.WebHint">تُحجب المواقع الكاملة في كل المتصفحات، أما الصفحات والكلمات في الروابط أو عناوين الصفحات فتحتاج إلى إضافة صَارِم.</sys:String>
+    <sys:String x:Key="Lists.PickRunning">اختر تطبيقًا قيد التشغيل…</sys:String>
+    <sys:String x:Key="Lists.Browse">استعرض البرامج…</sys:String>
+    <sys:String x:Key="Lists.AppPlaceholder">&#x202B;أو اكتب اسم البرنامج، مثل &#x202A;steam.exe&#x202C;&#x202C;</sys:String>
+    <sys:String x:Key="Lists.AppValueA11y">اسم التطبيق أو مساره</sys:String>
+    <sys:String x:Key="Lists.AppHint">تُغلق التطبيقات المحجوبة خلال ثانية من تشغيلها ما دامت هذه القائمة مفعّلة.</sys:String>
+    <sys:String x:Key="Lists.RemoveRule">إزالة القاعدة</sys:String>
+    <sys:String x:Key="Lists.EmptyWeb">لا توجد مواقع بعد. أضف نطاقًا مثل &#x202A;youtube.com&#x202C;.</sys:String>
+    <sys:String x:Key="Lists.EmptyApps">لا توجد تطبيقات بعد. اختر تطبيقًا قيد التشغيل أو اكتب اسم برنامجه.</sys:String>
+    <sys:String x:Key="Lists.WebRules.0">لا مواقع</sys:String>
+    <sys:String x:Key="Lists.WebRules.1">قاعدة ويب واحدة</sys:String>
+    <sys:String x:Key="Lists.WebRules.2">قاعدتا ويب</sys:String>
+    <sys:String x:Key="Lists.WebRules.Few">{0} قواعد ويب</sys:String>
+    <sys:String x:Key="Lists.WebRules.Many">{0} قاعدة ويب</sys:String>
+    <sys:String x:Key="Lists.WebRules.Other">{0} قاعدة ويب</sys:String>
+    <sys:String x:Key="Lists.Apps.0">لا تطبيقات</sys:String>
+    <sys:String x:Key="Lists.Apps.1">تطبيق واحد</sys:String>
+    <sys:String x:Key="Lists.Apps.2">تطبيقان</sys:String>
+    <sys:String x:Key="Lists.Apps.Few">{0} تطبيقات</sys:String>
+    <sys:String x:Key="Lists.Apps.Many">{0} تطبيقًا</sys:String>
+    <sys:String x:Key="Lists.Apps.Other">{0} تطبيق</sys:String>
+    <sys:String x:Key="Lists.SummaryJoin">{0}، {1}</sys:String>
+    <sys:String x:Key="Lists.Paused">{0}، متوقفة مؤقتًا</sys:String>
+    <sys:String x:Key="Rule.TypeDomain">موقع كامل</sys:String>
+    <sys:String x:Key="Rule.TypePattern">صفحة أو قسم</sys:String>
+    <sys:String x:Key="Rule.TypeKeyword">كلمة في الرابط</sys:String>
+    <sys:String x:Key="Rule.TypeTitle">كلمة في عنوان الصفحة</sys:String>
+    <sys:String x:Key="Rule.KindDomain">موقع</sys:String>
+    <sys:String x:Key="Rule.KindPattern">صفحة</sys:String>
+    <sys:String x:Key="Rule.KindKeyword">كلمة في الرابط</sys:String>
+    <sys:String x:Key="Rule.KindTitle">كلمة في العنوان</sys:String>
+    <sys:String x:Key="Rule.KindExeName">اسم التطبيق</sys:String>
+    <sys:String x:Key="Rule.KindExePath">ملف التطبيق</sys:String>
+    <sys:String x:Key="Lists.Example">&#x202B;مثال: &#x202A;{0}&#x202C;&#x202C;</sys:String>
+    <sys:String x:Key="Lists.LockUntilRestart">حتى إعادة تشغيل Windows</sys:String>
+    <sys:String x:Key="Lists.LockUntilText">حتى تكتب نص الفتح</sys:String>
+    <sys:String x:Key="Lists.LockFor">لمدة {0}</sys:String>
+    <sys:String x:Key="Lists.LockForNow">حاليًا</sys:String>
+    <sys:String x:Key="Lists.LockNotice">هذه القائمة مقفلة {0}. يمكنك إضافة قواعد جديدة، لكن لا يمكنك الإزالة أو الإيقاف المؤقت أو الحذف.</sys:String>
+    <sys:String x:Key="Lists.RenameTitle">إعادة تسمية القائمة</sys:String>
+    <sys:String x:Key="Lists.NameLabel">اسم القائمة</sys:String>
+    <sys:String x:Key="Lists.DeleteTitle">حذف «{0}»؟</sys:String>
+    <sys:String x:Key="Lists.DeleteBody">ستُحذف قواعدها وكل الجداول الزمنية المرتبطة بها أيضًا، ولا يمكن التراجع عن ذلك.</sys:String>
+    <sys:String x:Key="Lists.DeleteConfirm">حذف القائمة</sys:String>
+    <sys:String x:Key="Lists.Deleted">تم حذف «{0}»</sys:String>
+    <sys:String x:Key="Lists.BrowseTitle">اختر تطبيقًا لحجبه</sys:String>
+    <sys:String x:Key="Lists.BrowseFilter">البرامج (*.exe)|*.exe</sys:String>
+
+    <!-- الجداول الزمنية -->
+    <sys:String x:Key="Sched.Lead">لوّن ساعات الأسبوع التي تريد أن تُحجب فيها القائمة، وستعمل وتتوقف تلقائيًا في تلك الأوقات.</sys:String>
+    <sys:String x:Key="Sched.New">جدول زمني جديد</sys:String>
+    <sys:String x:Key="Sched.EmptyTitle">لم تختر جدولًا زمنيًا</sys:String>
+    <sys:String x:Key="Sched.EmptyBody">اختر «جدول زمني جديد» لحجب قائمة في الأوقات نفسها كل أسبوع، مثل ساعات الدوام أو أوقات السهر.</sys:String>
+    <sys:String x:Key="Sched.NoListsBody">أنشئ قائمة حجب أولًا، فالجدول الزمني يفعّل قائمة ويوقفها.</sys:String>
+    <sys:String x:Key="Sched.Name">الاسم</sys:String>
+    <sys:String x:Key="Sched.NameA11y">اسم الجدول</sys:String>
+    <sys:String x:Key="Sched.ListLabel">قائمة الحجب التي يفعّلها</sys:String>
+    <sys:String x:Key="Sched.ListA11y">قائمة الحجب</sys:String>
+    <sys:String x:Key="Sched.Hours">ساعات الحجب</sys:String>
+    <sys:String x:Key="Sched.HoursHint">اسحب على الأسبوع للتلوين، واسحب من نصف ساعة ملوّنة للمسح. تعمل مفاتيح الأسهم والمسافة أيضًا.</sys:String>
+    <sys:String x:Key="Sched.FillWorkdays">إضافة أيام الدوام (الأحد–الخميس) &#x202A;9–5&#x202C;</sys:String>
+    <sys:String x:Key="Sched.Clear">مسح</sys:String>
+    <sys:String x:Key="Sched.IsOn">الجدول مُفعّل</sys:String>
+    <sys:String x:Key="Sched.Save">حفظ الجدول</sys:String>
+    <sys:String x:Key="Sched.WeekA11y">الجدول الأسبوعي. تنقّل بالأسهم، واضغط المسافة لتبديل نصف ساعة.</sys:String>
+    <sys:String x:Key="Sched.HoursCount.1">ساعة واحدة</sys:String>
+    <sys:String x:Key="Sched.HoursCount.2">ساعتان</sys:String>
+    <sys:String x:Key="Sched.HoursCount.Few">{0} ساعات</sys:String>
+    <sys:String x:Key="Sched.HoursCount.Many">{0} ساعة</sys:String>
+    <sys:String x:Key="Sched.HoursCount.Other">{0} ساعة</sys:String>
+    <sys:String x:Key="Sched.HoursFraction">{0:0.#} ساعة</sys:String>
+    <sys:String x:Key="Sched.Summary">تحجب «{0}»، {1} أسبوعيًا</sys:String>
+    <sys:String x:Key="Sched.Paused">{0}، متوقف مؤقتًا</sys:String>
+    <sys:String x:Key="Sched.WeeklyNone">لم تُلوَّن أي ساعات بعد</sys:String>
+    <sys:String x:Key="Sched.Weekly">{0} أسبوعيًا</sys:String>
+    <sys:String x:Key="Sched.LockNotice">قائمة «{0}» مقفلة، لذا لا يمكن تعديل هذا الجدول أو حذفه حتى ينتهي القفل.</sys:String>
+    <sys:String x:Key="Sched.DefaultName">ساعات الدوام</sys:String>
+    <sys:String x:Key="Sched.Saved">تم حفظ الجدول</sys:String>
+    <sys:String x:Key="Sched.DeleteTitle">حذف «{0}»؟</sys:String>
+    <sys:String x:Key="Sched.DeleteBody">تبقى قائمة الحجب كما هي، ويُحذف هذا الجدول الأسبوعي فقط.</sys:String>
+    <sys:String x:Key="Sched.DeleteConfirm">حذف الجدول</sys:String>
+    <sys:String x:Key="Sched.Deleted">تم حذف «{0}»</sys:String>
+
+    <!-- القفل الصارم -->
+    <sys:String x:Key="Locks.Lead">يُبقي القفل الصارم قائمة الحجب مُفعّلة، ويمنع أي أحد — بمن فيهم أنت — من تعديلها أو إيقافها أو حذفها حتى ينتهي القفل.</sys:String>
+    <sys:String x:Key="Locks.New">قفل جديد…</sys:String>
+    <sys:String x:Key="Locks.Active">النشطة الآن</sys:String>
+    <sys:String x:Key="Locks.None">لا توجد أقفال نشطة.</sys:String>
+    <sys:String x:Key="Locks.TypeCode">اكتب نص الفتح…</sys:String>
+    <sys:String x:Key="Locks.Remove">إزالة</sys:String>
+    <sys:String x:Key="Locks.Kinds">أنواع القفل</sys:String>
+    <sys:String x:Key="Locks.KindTimer">مؤقّت</sys:String>
+    <sys:String x:Key="Locks.KindTimerBody">ينتهي في وقت محدد، ولا تختصره إعادة التشغيل أو تغيير الساعة.</sys:String>
+    <sys:String x:Key="Locks.KindRandom">نص عشوائي</sys:String>
+    <sys:String x:Key="Locks.KindRandomBody">لا ينتهي مبكرًا إلا إذا كتبت بيدك رمزًا عشوائيًا من 50 حرفًا — عائق كافٍ لتعيد التفكير.</sys:String>
+    <sys:String x:Key="Locks.KindRestart">حتى إعادة التشغيل</sys:String>
+    <sys:String x:Key="Locks.KindRestartBody">يبقى حتى إعادة تشغيل Windows، وهو مناسب لبقية يوم العمل.</sys:String>
+    <sys:String x:Key="Locks.Started">تم تفعيل القفل</sys:String>
+    <sys:String x:Key="Locks.Unlocked">تم فتح القفل</sys:String>
+    <sys:String x:Key="Locks.UnlockedBody">انتهى {0}.</sys:String>
+    <sys:String x:Key="Locks.RemoveTitle">إزالة هذا القفل؟</sys:String>
+    <sys:String x:Key="Locks.RemoveBody">{0} غير مُطبَّق الآن، لذا يمكن إزالته.</sys:String>
+    <sys:String x:Key="Locks.RemoveConfirm">إزالة القفل</sys:String>
+    <sys:String x:Key="Locks.Removed">تمت إزالة القفل</sys:String>
+
+    <!-- معالج القفل -->
+    <sys:String x:Key="Wiz.Title">قفل صارم جديد</sys:String>
+    <sys:String x:Key="Wiz.Step">الخطوة {0} من {1}</sys:String>
+    <sys:String x:Key="Wiz.TargetQ">ما الذي تريد قفله؟</sys:String>
+    <sys:String x:Key="Wiz.TargetA11y">ما سيُقفل</sys:String>
+    <sys:String x:Key="Wiz.AlreadyLocked">مقفل مسبقًا</sys:String>
+    <sys:String x:Key="Wiz.TargetListDetail.0">قائمة حجب بلا قواعد. تبقى محجوبة طوال مدة القفل، حتى لو كانت متوقفة أو خارج جدولها.</sys:String>
+    <sys:String x:Key="Wiz.TargetListDetail.1">قائمة حجب بقاعدة واحدة. تبقى محجوبة طوال مدة القفل، حتى لو كانت متوقفة أو خارج جدولها.</sys:String>
+    <sys:String x:Key="Wiz.TargetListDetail.2">قائمة حجب بقاعدتين. تبقى محجوبة طوال مدة القفل، حتى لو كانت متوقفة أو خارج جدولها.</sys:String>
+    <sys:String x:Key="Wiz.TargetListDetail.Few">قائمة حجب بـ{0} قواعد. تبقى محجوبة طوال مدة القفل، حتى لو كانت متوقفة أو خارج جدولها.</sys:String>
+    <sys:String x:Key="Wiz.TargetListDetail.Many">قائمة حجب بـ{0} قاعدة. تبقى محجوبة طوال مدة القفل، حتى لو كانت متوقفة أو خارج جدولها.</sys:String>
+    <sys:String x:Key="Wiz.TargetListDetail.Other">قائمة حجب بـ{0} قاعدة. تبقى محجوبة طوال مدة القفل، حتى لو كانت متوقفة أو خارج جدولها.</sys:String>
+    <sys:String x:Key="Wiz.TargetScheduleDetail">جدول زمني لقائمة «{0}». لن يمكن تعديل الجدول، وستبقى «{0}» محجوبة طوال مدة القفل لا في ساعاتها المجدولة فقط.</sys:String>
+    <sys:String x:Key="Wiz.TargetAll">كل قوائم الحجب والجداول</sys:String>
+    <sys:String x:Key="Wiz.TargetAllDetail">لن يمكن تعديل أي شيء أو إيقافه أو حذفه، وتبقى كل قائمة على حالتها وجداولها المعتادة.</sys:String>
+    <sys:String x:Key="Wiz.KindQ">متى ينتهي القفل؟</sys:String>
+    <sys:String x:Key="Wiz.KindTimer">بعد مدة محددة</sys:String>
+    <sys:String x:Key="Wiz.KindTimerBody">قفل مؤقّت لا ينهيه شيء قبل وقته، ولا حتى إعادة التشغيل أو تغيير الساعة.</sys:String>
+    <sys:String x:Key="Wiz.KindRandom">عندما أكتب رمزًا عشوائيًا</sys:String>
+    <sys:String x:Key="Wiz.KindRandomBody">لفتحه ستكتب بيدك رمزًا عشوائيًا جديدًا من 50 حرفًا، والنسخ واللصق معطّلان.</sys:String>
+    <sys:String x:Key="Wiz.KindRestart">عند إعادة تشغيل Windows</sys:String>
+    <sys:String x:Key="Wiz.KindRestartBody">مناسب لبقية اليوم. تسجيل الخروج لا ينهيه، أما إعادة التشغيل فتنهيه.</sys:String>
+    <sys:String x:Key="Wiz.Details">التفاصيل</sys:String>
+    <sys:String x:Key="Wiz.RestartNothing">لا شيء لضبطه؛ ينتهي القفل عند تشغيل Windows في المرة القادمة.</sys:String>
+    <sys:String x:Key="Wiz.RandomExplain">عندما تريد الخروج، يعرض صَارِم رمزًا جديدًا من 50 حرفًا عليك كتابته حرفًا حرفًا، ولن يعمل اللصق.</sys:String>
+    <sys:String x:Key="Wiz.AlsoTimed">وأنهِه تلقائيًا أيضًا بعد مدة محددة</sys:String>
+    <sys:String x:Key="Wiz.LockFor">مدة القفل</sys:String>
+    <sys:String x:Key="Wiz.Days">الأيام</sys:String>
+    <sys:String x:Key="Wiz.Hours">الساعات</sys:String>
+    <sys:String x:Key="Wiz.Minutes">الدقائق</sys:String>
+    <sys:String x:Key="Wiz.Review">راجِع قبل التفعيل</sys:String>
+    <sys:String x:Key="Wiz.ChooseHowLong">اختر المدة</sys:String>
+    <sys:String x:Key="Wiz.DurationRange">اختر مدة بين دقيقة واحدة و365 يومًا.</sys:String>
+    <sys:String x:Key="Wiz.PresetWeek">أسبوع</sys:String>
+    <sys:String x:Key="Wiz.TargetList">«{0}»</sys:String>
+    <sys:String x:Key="Wiz.TargetSchedule">جدول «{0}» وقائمة «{1}»</sys:String>
+    <sys:String x:Key="Wiz.SumTimerBlock">ستُحجب {0} ولن يمكن تعديلها لمدة {1}. لا شيء ينهي القفل مبكرًا، ولا حتى إعادة التشغيل أو تغيير الساعة.</sys:String>
+    <sys:String x:Key="Wiz.SumTimerEdit">لن يمكن تعديل {0} لمدة {1}. لا شيء ينهي القفل مبكرًا، ولا حتى إعادة التشغيل أو تغيير الساعة.</sys:String>
+    <sys:String x:Key="Wiz.SumRestartBlock">ستُحجب {0} ولن يمكن تعديلها حتى إعادة تشغيل Windows.</sys:String>
+    <sys:String x:Key="Wiz.SumRestartEdit">لن يمكن تعديل {0} حتى إعادة تشغيل Windows.</sys:String>
+    <sys:String x:Key="Wiz.SumRandomTimedBlock">ستُحجب {0} ولن يمكن تعديلها لمدة {1}. ولإنهاء القفل قبل ذلك عليك كتابة رمز عشوائي من {2} حرفًا بيدك.</sys:String>
+    <sys:String x:Key="Wiz.SumRandomTimedEdit">لن يمكن تعديل {0} لمدة {1}. ولإنهاء القفل قبل ذلك عليك كتابة رمز عشوائي من {2} حرفًا بيدك.</sys:String>
+    <sys:String x:Key="Wiz.SumRandomBlock">ستُحجب {0} ولن يمكن تعديلها حتى تكتب بيدك رمزًا عشوائيًا من {2} حرفًا، ولن يعمل النسخ واللصق.</sys:String>
+    <sys:String x:Key="Wiz.SumRandomEdit">لن يمكن تعديل {0} حتى تكتب بيدك رمزًا عشوائيًا من {2} حرفًا، ولن يعمل النسخ واللصق.</sys:String>
+    <sys:String x:Key="Wiz.AckRandom">أفهم أن الطريقة الوحيدة لإنهائه مبكرًا هي كتابة الرمز بيدي.</sys:String>
+    <sys:String x:Key="Wiz.Ack">أفهم أنني لن أستطيع إنهاء هذا القفل مبكرًا.</sys:String>
+    <sys:String x:Key="Wiz.Start">تفعيل القفل</sys:String>
+    <sys:String x:Key="Wiz.ErrUnavailable">تعذّر الوصول إلى خدمة صَارِم، لذا لم يُنشأ أي قفل.</sys:String>
+
+    <!-- الفتح المبكر -->
+    <sys:String x:Key="Unlock.Title">فتح القفل مبكرًا</sys:String>
+    <sys:String x:Key="Unlock.Lead">اكتب الرمز أدناه كما هو، حرفًا حرفًا. الأحرف الكبيرة تختلف عن الصغيرة، والنسخ واللصق معطّلان.</sys:String>
+    <sys:String x:Key="Unlock.CodeA11y">رمز الفتح</sys:String>
+    <sys:String x:Key="Unlock.EntryA11y">اكتب رمز الفتح</sys:String>
+    <sys:String x:Key="Unlock.Keep">إبقاء القفل</sys:String>
+    <sys:String x:Key="Unlock.Submit">فتح القفل</sys:String>
+    <sys:String x:Key="Unlock.Typo">خطأ عند الحرف {0}. صحّحه للمتابعة.</sys:String>
+    <sys:String x:Key="Unlock.Progress">{0} من {1} حرفًا</sys:String>
+    <sys:String x:Key="Unlock.ErrUnavailable">تعذّر الوصول إلى خدمة صَارِم.</sys:String>
+    <sys:String x:Key="Unlock.ErrUnavailableSubmit">تعذّر الوصول إلى خدمة صَارِم، ولم يُفتح أي قفل.</sys:String>
+    <sys:String x:Key="Unlock.NewCode">{0} إليك رمزًا جديدًا.</sys:String>
+
+    <!-- اختيار تطبيق -->
+    <sys:String x:Key="Pick.Title">اختر تطبيقًا</sys:String>
+    <sys:String x:Key="Pick.Lead">هذه التطبيقات تعمل الآن. إن لم تجد التطبيق المطلوب فشغّله أولًا.</sys:String>
+    <sys:String x:Key="Pick.Search">ابحث بالاسم أو المجلد</sys:String>
+    <sys:String x:Key="Pick.SearchA11y">البحث في التطبيقات</sys:String>
+    <sys:String x:Key="Pick.Background">إظهار تطبيقات الخلفية</sys:String>
+    <sys:String x:Key="Pick.RefreshA11y">تحديث القائمة</sys:String>
+    <sys:String x:Key="Pick.Loading">جارٍ البحث عن التطبيقات قيد التشغيل…</sys:String>
+    <sys:String x:Key="Pick.None">لم يُعثر على تطبيقات.</sys:String>
+    <sys:String x:Key="Pick.NoMatch">لا توجد نتائج. جرّب إظهار تطبيقات الخلفية.</sys:String>
+    <sys:String x:Key="Pick.ByName">احجب كل نسخة بهذا الاسم</sys:String>
+    <sys:String x:Key="Pick.ByPath">احجب هذا الملف بعينه فقط</sys:String>
+    <sys:String x:Key="Pick.Add">حجب التطبيق</sys:String>
+
+    <!-- الإعدادات -->
+    <sys:String x:Key="Set.LanguageSection">اللغة والمظهر</sys:String>
+    <sys:String x:Key="Set.Language">اللغة</sys:String>
+    <sys:String x:Key="Set.LanguageBody">تتغير لغة التطبيق وقائمة شريط المهام والنوافذ فورًا.</sys:String>
+    <sys:String x:Key="Set.Appearance">المظهر</sys:String>
+    <sys:String x:Key="Set.AppearanceBody">فاتح أو داكن أو تلقائي حسب إعداد Windows.</sys:String>
+    <sys:String x:Key="Set.ThemeLight">فاتح</sys:String>
+    <sys:String x:Key="Set.ThemeDark">داكن</sys:String>
+    <sys:String x:Key="Set.ThemeSystem">تلقائي حسب النظام</sys:String>
+    <sys:String x:Key="Set.Startup">بدء التشغيل</sys:String>
+    <sys:String x:Key="Set.LaunchTitle">تشغيل صَارِم عند تسجيل الدخول</sys:String>
+    <sys:String x:Key="Set.LaunchBody">يفتح في شريط المهام بجانب الساعة، وهو مطلوب ليعيد «تجميد الجهاز» قفل الشاشة.</sys:String>
+    <sys:String x:Key="Set.LaunchA11y">التشغيل عند تسجيل الدخول</sys:String>
+    <sys:String x:Key="Set.TrayTitle">الفتح في شريط المهام</sys:String>
+    <sys:String x:Key="Set.TrayBody">يبدأ دون إظهار هذه النافذة. إغلاق النافذة يُبقي صَارِم يعمل في شريط المهام دائمًا.</sys:String>
+    <sys:String x:Key="Set.Web">حجب المواقع</sys:String>
+    <sys:String x:Key="Set.DohTitle">إيقاف DNS الآمن في المتصفحات أثناء الحجب</sys:String>
+    <sys:String x:Key="Set.DohBody">قد تستخدم متصفحات Chrome وEdge وBrave نظام DNS مشفّرًا يتجاوز حجب المواقع في صَارِم. يعود إعدادها السابق عند انتهاء الحجب.</sys:String>
+    <sys:String x:Key="Set.DohA11y">إيقاف DNS الآمن أثناء الحجب</sys:String>
+    <sys:String x:Key="Set.DohNoteOffline">اتصل بخدمة صَارِم لتغيير هذا الإعداد.</sys:String>
+    <sys:String x:Key="Set.DohNoteLocked">يوجد قفل نشط، لذا يبقى هذا الإعداد مُفعّلًا حتى ينتهي.</sys:String>
+    <sys:String x:Key="Set.DohOn">سيُوقَف DNS الآمن أثناء الحجب</sys:String>
+    <sys:String x:Key="Set.DohOff">ستحتفظ المتصفحات بإعداد DNS الآمن الخاص بها</sys:String>
+    <sys:String x:Key="Set.StartupError">تعذّر تغيير إعداد بدء التشغيل</sys:String>
+    <sys:String x:Key="Set.StartupErrorBody">رفض Windows تحديث إعداد التشغيل عند تسجيل الدخول.</sys:String>
+    <sys:String x:Key="Set.Extension">إضافة المتصفح</sys:String>
+    <sys:String x:Key="Set.ExtBody">تحجب الإضافة صفحات بعينها وكلمات في الروابط وعناوين الصفحات، وتعرض صفحة الحجب. ومع الحماية الكاملة يُغلق أي متصفح يعمل بدونها أثناء الحجب.</sys:String>
+    <sys:String x:Key="Set.BrowserNotSeen">لم يتصل بعد</sys:String>
+    <sys:String x:Key="Set.BrowserOnline">الإضافة متصلة</sys:String>
+    <sys:String x:Key="Set.BrowserLastSeen">آخر اتصال {0}</sys:String>
+    <sys:String x:Key="Set.BrowserOffline">غير متصل</sys:String>
+    <sys:String x:Key="Set.Setup">ثبّتها في كل متصفح</sys:String>
+    <sys:String x:Key="Set.Step1">1. افتح صفحة الإضافات وفعّل «وضع المطوّر»:</sys:String>
+    <sys:String x:Key="Set.Step2">2. اختر «تحميل إضافة غير مضغوطة» وحدّد مجلد إضافة صَارِم.</sys:String>
+    <sys:String x:Key="Set.Step3">3. افتح «التفاصيل» وفعّل «السماح في وضع التصفح المتخفي» (InPrivate في Edge).</sys:String>
+    <sys:String x:Key="Set.Step4">4. إن طلبت نافذة الإضافة مفتاح الربط، فانسخه من الأسفل والصقه فيها.</sys:String>
+    <sys:String x:Key="Set.OpenFolder">فتح مجلد الإضافة</sys:String>
+    <sys:String x:Key="Set.CopyKey">نسخ مفتاح الربط</sys:String>
+    <sys:String x:Key="Set.CopyId">نسخ معرّف الإضافة</sys:String>
+    <sys:String x:Key="Set.ExtId">معرّف الإضافة</sys:String>
+    <sys:String x:Key="Set.Diagnostics">التشخيص</sys:String>
+    <sys:String x:Key="Set.DiagLead">للعرض فقط، ولا يغيّر شيء هنا طريقة عمل الحجب.</sys:String>
+    <sys:String x:Key="Set.OpenData">فتح مجلد البيانات</sys:String>
+    <sys:String x:Key="Set.ShowActivity">عرض النشاط الأخير</sys:String>
+    <sys:String x:Key="Set.ActivityEmpty">لا يوجد نشاط مسجّل بعد.</sys:String>
+    <sys:String x:Key="Set.ActivityError">خدمة صَارِم لا تعمل</sys:String>
+    <sys:String x:Key="Set.ActivityErrorBody">يأتي سجل النشاط من الخدمة.</sys:String>
+    <sys:String x:Key="Set.IdCopied">تم نسخ معرّف الإضافة</sys:String>
+    <sys:String x:Key="Set.KeyCopied">تم نسخ مفتاح الربط</sys:String>
+    <sys:String x:Key="Set.KeyCopiedBody">الصقه في نافذة الإضافة، ثم امسح الحافظة.</sys:String>
+    <sys:String x:Key="Set.KeyError">تعذّرت قراءة مفتاح الربط</sys:String>
+    <sys:String x:Key="Set.KeyErrorBody">تُنشئه الخدمة في {0}، وعادةً تلتقطه المتصفحات تلقائيًا.</sys:String>
+    <sys:String x:Key="Set.NoData">لا يوجد مجلد بيانات بعد</sys:String>
+    <sys:String x:Key="Set.NoDataBody">تُنشئه الخدمة عند تشغيلها أول مرة.</sys:String>
+    <sys:String x:Key="Set.ClipboardBusy">الحافظة مشغولة</sys:String>
+    <sys:String x:Key="Set.ClipboardBusyBody">يستخدم تطبيق آخر الحافظة الآن. حاول مرة أخرى.</sys:String>
+    <sys:String x:Key="Set.About">حول صَارِم</sys:String>
+    <sys:String x:Key="About.Body">يحجب صَارِم المواقع والتطبيقات المشتّتة على هذا الجهاز، ويُلزمك بقرارك عبر القفل الصارم.</sys:String>
+    <sys:String x:Key="About.Version">الإصدار</sys:String>
+    <sys:String x:Key="About.Font">الخط: IBM Plex Sans Arabic، برخصة SIL Open Font License 1.1. يعمل كل شيء دون اتصال بالإنترنت.</sys:String>
+    <sys:String x:Key="Diag.Service">الخدمة</sys:String>
+    <sys:String x:Key="Diag.Enforcement">مستوى الحماية</sys:String>
+    <sys:String x:Key="Diag.Web">حجب المواقع</sys:String>
+    <sys:String x:Key="Diag.App">تطبيق سطح المكتب</sys:String>
+    <sys:String x:Key="Diag.Data">مجلد البيانات</sys:String>
+    <sys:String x:Key="Diag.Kill">مفتاح إيقاف المطوّر</sys:String>
+    <sys:String x:Key="Diag.ServiceDown">غير متاحة عبر قناة الاتصال المحلية</sys:String>
+    <sys:String x:Key="Diag.ServiceUp">متصلة، الإصدار {0}</sys:String>
+    <sys:String x:Key="Diag.Unknown">غير معروف</sys:String>
+    <sys:String x:Key="Diag.ModeFull">كاملة: الحجب والحماية من التحايل</sys:String>
+    <sys:String x:Key="Diag.ModeBypass">متوقفة بسبب &#x202A;DEV_BYPASS.flag&#x202C;: لا شيء مُطبَّق</sys:String>
+    <sys:String x:Key="Diag.ModeDev">وضع المطوّر: الحجب فقط دون الحماية من التحايل</sys:String>
+    <sys:String x:Key="Diag.On">يعمل</sys:String>
+    <sys:String x:Key="Diag.Off">متوقف</sys:String>
+    <sys:String x:Key="Diag.AppVersion">{0} (إصدار {1})</sys:String>
+    <sys:String x:Key="Diag.Debug">تصحيح</sys:String>
+    <sys:String x:Key="Diag.Release">نهائي</sys:String>
+    <sys:String x:Key="Diag.FlagPresent">الملف &#x202A;DEV_BYPASS.flag&#x202C; موجود</sys:String>
+    <sys:String x:Key="Diag.FlagAbsent">غير موجود</sys:String>
+    <sys:String x:Key="Log.Block">حجب</sys:String>
+    <sys:String x:Key="Log.Tamper">محاولة تحايل</sys:String>
+    <sys:String x:Key="Log.System">النظام</sys:String>
+
+    <!-- الأخطاء والتنبيهات -->
+    <sys:String x:Key="Err.ServiceDownTitle">خدمة صَارِم لا تعمل</sys:String>
+    <sys:String x:Key="Err.ServiceDownBody">لم يتغير شيء. شغّل الخدمة ثم حاول مرة أخرى.</sys:String>
+    <sys:String x:Key="Err.LockedTitle">محمي بالقفل الصارم</sys:String>
+    <sys:String x:Key="Err.LockedBody">هذا العنصر محمي بقفل نشط، ولا يمكن تغييره حتى ينتهي القفل.</sys:String>
+    <sys:String x:Key="Err.GoneTitle">لم يعد موجودًا</sys:String>
+    <sys:String x:Key="Err.GoneBody">أُزيل بالفعل، وتم تحديث القائمة.</sys:String>
+    <sys:String x:Key="Err.FailedTitle">لم تنجح العملية</sys:String>
+    <sys:String x:Key="Err.Invalid">تحقّق من الإدخال ثم حاول مرة أخرى.</sys:String>
+    <sys:String x:Key="Err.Duplicate">يوجد عنصر بهذا الاسم مسبقًا.</sys:String>
+    <sys:String x:Key="Err.CodeMismatch">النص غير مطابق.</sys:String>
+    <sys:String x:Key="Err.NoChallenge">انتهت صلاحية هذا الرمز.</sys:String>
+    <sys:String x:Key="Err.Internal">واجهت الخدمة مشكلة. حاول مرة أخرى.</sys:String>
+    <sys:String x:Key="Err.LockEnforcing">هذا القفل مُطبَّق الآن ولا يمكن إزالته.</sys:String>
+    <sys:String x:Key="Err.DohLocked">لا يمكن إيقاف حماية DNS الآمن أثناء وجود قفل نشط.</sys:String>
+    <sys:String x:Key="Err.RandomOnly">أقفال النص العشوائي وحدها يمكن إنهاؤها مبكرًا.</sys:String>
+</ResourceDictionary>

@@ -1,4 +1,4 @@
-using System.Windows;
+﻿using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using FocusGuard.Core.Models;
@@ -23,7 +23,7 @@ public partial class ProcessPickerWindow : FluentWindow
 
     private async Task LoadAsync()
     {
-        EmptyText.Text = "Looking for running apps…";
+        EmptyText.Text = L.T("Pick.Loading");
         EmptyText.Visibility = Visibility.Visible;
         _all = await Task.Run(RunningApps.Snapshot);
         ApplyFilter();
@@ -43,7 +43,7 @@ public partial class ProcessPickerWindow : FluentWindow
             .ToList();
 
         ProcessList.ItemsSource = items;
-        EmptyText.Text = _all.Count == 0 ? "No apps found." : "Nothing matches. Try including background apps.";
+        EmptyText.Text = L.T(_all.Count == 0 ? "Pick.None" : "Pick.NoMatch");
         EmptyText.Visibility = items.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 

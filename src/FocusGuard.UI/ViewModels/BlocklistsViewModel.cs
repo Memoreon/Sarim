@@ -1,4 +1,4 @@
-using System.Collections.ObjectModel;
+﻿using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using FocusGuard.Core.Ipc;
@@ -26,10 +26,13 @@ public sealed partial class BlockListItem(BlockList list) : ObservableObject
         {
             var web = List.Rules.Count(r => r.Type is not (RuleType.ExecutableName or RuleType.ExecutablePath));
             var apps = List.Rules.Count - web;
-            var parts = $"{web} web {(web == 1 ? "rule" : "rules")}, {apps} {(apps == 1 ? "app" : "apps")}";
-            return Enabled ? parts : parts + ", paused";
+            var parts = L.F("Lists.SummaryJoin", L.Plural("Lists.WebRules", web), L.Plural("Lists.Apps", apps));
+            return Enabled ? parts : L.F("Lists.Paused", parts);
         }
     }
+
+    /// <summary>Re-reads <see cref="Summary"/> after a language switch.</summary>
+    public void RefreshText() => OnPropertyChanged(nameof(Summary));
 
     [ObservableProperty] public partial bool IsLocked { get; set; }
 }
@@ -43,20 +46,35 @@ public sealed partial class BlocklistsViewModel : ObservableObject
         _app = app;
         _app.Data.Changed += (_, _) => Rebuild();
         _app.Monitor.Updated += (_, _) => UpdateLockState();
+        WebRuleTypes = BuildWebRuleTypes();
         NewWebType = WebRuleTypes[0];
+        LocalizationService.Instance.LanguageChanged += (_, _) => OnLanguageChanged();
     }
 
     public ObservableCollection<BlockListItem> Lists { get; } = [];
     public ObservableCollection<RuleItem> WebRules { get; } = [];
     public ObservableCollection<RuleItem> AppRules { get; } = [];
 
-    public IReadOnlyList<RuleTypeOption> WebRuleTypes { get; } =
+    [ObservableProperty] public partial IReadOnlyList<RuleTypeOption> WebRuleTypes { get; private set; }
+
+    private static IReadOnlyList<RuleTypeOption> BuildWebRuleTypes() =>
     [
-        new(RuleType.Domain, "Whole website", "reddit.com"),
-        new(RuleType.UrlPattern, "Page or section", "youtube.com/shorts/*"),
-        new(RuleType.UrlKeyword, "Word in the address", "casino"),
-        new(RuleType.TitleKeyword, "Word in the page title", "trailer"),
+        new(RuleType.Domain, L.T("Rule.TypeDomain"), "reddit.com"),
+        new(RuleType.UrlPattern, L.T("Rule.TypePattern"), "youtube.com/shorts/*"),
+        new(RuleType.UrlKeyword, L.T("Rule.TypeKeyword"), "casino"),
+        new(RuleType.TitleKeyword, L.T("Rule.TypeTitle"), "trailer"),
     ];
+
+    /// <summary>Labels the view composes are rebuilt in place; selection, typed text and the selected list survive.</summary>
+    private void OnLanguageChanged()
+    {
+        var type = NewWebType?.Type ?? RuleType.Domain; // the ComboBox may clear the selection while its items change
+        WebRuleTypes = BuildWebRuleTypes();
+        NewWebType = WebRuleTypes.First(t => t.Type == type);
+        foreach (var item in Lists) item.RefreshText();
+        RebuildRules();
+        UpdateLockState();
+    }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasSelection))]
@@ -74,7 +92,7 @@ public sealed partial class BlocklistsViewModel : ObservableObject
     [ObservableProperty] public partial string LockNotice { get; private set; } = "";
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(NewWebPlaceholder))]
+    [NotifyPropertyChangedFor(nameof(NewWebPlaceholder), nameof(AddWebText))]
     public partial RuleTypeOption NewWebType { get; set; }
 
     [ObservableProperty]
@@ -90,7 +108,10 @@ public sealed partial class BlocklistsViewModel : ObservableObject
     public partial string NewListName { get; set; } = "";
 
     public bool HasSelection => Selected is not null;
-    public string NewWebPlaceholder => $"For example {NewWebType.Example}";
+    public string NewWebPlaceholder => L.F("Lists.Example", NewWebType?.Example ?? "");
+
+    /// <summary>"Add domain" for whole websites, plain "Add" for the other rule types.</summary>
+    public string AddWebText => L.T(NewWebType?.Type is null or RuleType.Domain ? "Lists.AddDomain" : "Common.Add");
     public bool CanToggleOn => Selected is { Enabled: false };
 
     partial void OnSelectedChanged(BlockListItem? value)
@@ -119,12 +140,12 @@ public sealed partial class BlocklistsViewModel : ObservableObject
         {
             var label = rule.Type switch
             {
-                RuleType.Domain => "Website",
-                RuleType.UrlPattern => "Page",
-                RuleType.UrlKeyword => "Address word",
-                RuleType.TitleKeyword => "Title word",
-                RuleType.ExecutableName => "App name",
-                RuleType.ExecutablePath => "App file",
+                RuleType.Domain => L.T("Rule.KindDomain"),
+                RuleType.UrlPattern => L.T("Rule.KindPattern"),
+                RuleType.UrlKeyword => L.T("Rule.KindKeyword"),
+                RuleType.TitleKeyword => L.T("Rule.KindTitle"),
+                RuleType.ExecutableName => L.T("Rule.KindExeName"),
+                RuleType.ExecutablePath => L.T("Rule.KindExePath"),
                 _ => rule.Type.ToString(),
             };
             var item = new RuleItem(rule.Id, rule.Type, rule.Value, label);
@@ -157,12 +178,12 @@ public sealed partial class BlocklistsViewModel : ObservableObject
             .OrderByDescending(l => l.RemainingSeconds ?? double.MaxValue).First();
         var until = covering.Type switch
         {
-            LockType.Restart => "until Windows restarts",
-            LockType.RandomText when covering.RemainingSeconds is null => "until you type the unlock text",
-            _ when covering.RemainingSeconds is { } s => $"for {Core.Time.DurationText.Words(TimeSpan.FromSeconds(s))}",
-            _ => "for now",
+            LockType.Restart => L.T("Lists.LockUntilRestart"),
+            LockType.RandomText when covering.RemainingSeconds is null => L.T("Lists.LockUntilText"),
+            _ when covering.RemainingSeconds is { } s => L.F("Lists.LockFor", L.Words(TimeSpan.FromSeconds(s))),
+            _ => L.T("Lists.LockForNow"),
         };
-        return $"This blocklist is locked {until}. You can still add rules, but not remove, pause or delete.";
+        return L.F("Lists.LockNotice", until);
     }
 
     private bool CanCreateList() => IsConnected && NewListName.Trim().Length > 0;
@@ -187,7 +208,7 @@ public sealed partial class BlocklistsViewModel : ObservableObject
     private async Task RenameListAsync()
     {
         if (Selected is not { } list) return;
-        var name = await _app.Feedback.PromptAsync("Rename blocklist", "Blocklist name", list.Name, "Rename");
+        var name = await _app.Feedback.PromptAsync(L.T("Lists.RenameTitle"), L.T("Lists.NameLabel"), list.Name, L.T("Common.Rename"));
         if (name is null || name == list.Name) return;
 
         if (await _app.Feedback.TryAsync(() => _app.Client.RenameBlockListAsync(list.Id, name)))
@@ -198,11 +219,11 @@ public sealed partial class BlocklistsViewModel : ObservableObject
     private async Task DeleteListAsync()
     {
         if (Selected is not { } list) return;
-        var ok = await _app.Feedback.ConfirmAsync($"Delete {list.Name}?",
-            "Its rules and any schedules that use it are deleted too. This can't be undone.", "Delete blocklist");
+        var ok = await _app.Feedback.ConfirmAsync(L.F("Lists.DeleteTitle", list.Name),
+            L.T("Lists.DeleteBody"), L.T("Lists.DeleteConfirm"));
         if (!ok) return;
 
-        if (await _app.Feedback.TryAsync(() => _app.Client.DeleteBlockListAsync(list.Id), $"Deleted {list.Name}"))
+        if (await _app.Feedback.TryAsync(() => _app.Client.DeleteBlockListAsync(list.Id), L.F("Lists.Deleted", list.Name)))
             await _app.RefreshAllAsync();
     }
 
@@ -252,8 +273,8 @@ public sealed partial class BlocklistsViewModel : ObservableObject
     {
         var dialog = new OpenFileDialog
         {
-            Title = "Choose an app to block",
-            Filter = "Programs (*.exe)|*.exe",
+            Title = L.T("Lists.BrowseTitle"),
+            Filter = L.T("Lists.BrowseFilter"),
             InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),
         };
         if (dialog.ShowDialog(_app.Feedback.Owner) == true)

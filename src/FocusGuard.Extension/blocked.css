@@ -1,62 +1,91 @@
-/* One loud element (the countdown); everything else is quiet and left-aligned on a narrow measure. */
-body { min-height: 100vh; display: flex; }
+/* Blocked page: calm canvas with a 4% Furjat lattice, one elevated card with the Shurfat trim,
+   a large LTR countdown, and a rotating line of motivation. Body text 17px at 1.8 line height. */
+body { min-block-size: 100vh; display: flex; font-size: 17px; position: relative; overflow-x: hidden; }
+
+.backdrop { position: fixed; inset: 0; }
 
 .sheet {
-  width: min(100% - 3rem, 44rem);
-  margin: 0 auto;
-  padding: clamp(2rem, 9vh, 6rem) 0 3rem;
+  position: relative;
+  inline-size: min(100% - 48px, 46rem);
+  margin-inline: auto;
+  padding-block: clamp(32px, 9vh, 96px) 48px;
   display: flex;
   flex-direction: column;
-  gap: 2.25rem;
+  gap: var(--s-8);
 }
 
-.mark { color: var(--ink); font-size: var(--step-0); }
+.top { display: flex; align-items: center; justify-content: space-between; gap: var(--s-4); }
+.top .mark { font-size: 19px; }
 
-.countdown { display: grid; gap: 0.75rem; }
-
-.clock {
-  margin: 0;
-  font-size: clamp(5.5rem, 21vw, 13.5rem);
-  margin-left: -0.05em; /* optical alignment of the big figures with the text edge */
-  color: var(--ink);
+.card {
+  position: relative;
+  display: grid;
+  gap: var(--s-6);
+  padding-block: var(--s-10) var(--s-8);
+  padding-inline: var(--s-8);
+  background: var(--surface-elevated);
+  border: 1px solid var(--border-decorative);
+  border-radius: var(--radius-hero);
 }
-
-.clock-caption { margin: 0; color: var(--slate); font-size: var(--step-1); max-width: 34ch; line-height: 1.35; }
-.clock-caption.only { color: var(--ink); font-family: var(--face-figure); font-size: var(--step-3); line-height: 1.1; }
-
-.reason { border-top: 1px solid var(--rule); padding-top: 1.5rem; max-width: 36rem; }
+.card .shurfat { position: absolute; inset-block-start: 0; inset-inline: 0; }
 
 .reason h1 {
-  margin: 0 0 0.5rem;
-  font-family: var(--face-figure);
-  font-weight: 600;
-  font-size: var(--step-2);
-  line-height: 1.15;
+  margin: 0 0 var(--s-2);
+  font-weight: 700;
+  font-size: clamp(26px, 4vw, 34px);
+  line-height: 1.4;
   overflow-wrap: anywhere;
 }
+.reason p { margin: 0; color: var(--text-secondary); max-inline-size: 62ch; }
 
-.reason p { margin: 0; color: var(--slate); max-width: 62ch; }
-
-.reason .address {
-  margin-top: 0.75rem;
-  font-size: var(--step--1);
+.address-row { margin-block-start: var(--s-3) !important; }
+.address {
+  display: block;
+  font-family: var(--mono);
+  font-size: 13px;
+  color: var(--text-tertiary);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  text-align: start;
 }
+/* The URL itself is LTR; in an RTL page keep it aligned to the reading start (the right edge). */
+[dir="rtl"] .address { text-align: right; }
 
-/* No lock running: the headline becomes the large element instead of the clock. */
-.sheet.no-clock .reason { border-top: 0; padding-top: 0; }
-.sheet.no-clock .reason h1 { font-size: clamp(2.5rem, 7vw, 4.25rem); font-weight: 400; font-stretch: 87.5%; font-variation-settings: "wdth" 87.5; line-height: 1.02; margin-bottom: 1rem; }
+.countdown {
+  display: grid;
+  gap: var(--s-1);
+  justify-items: start;
+  padding-block-start: var(--s-6);
+  border-block-start: 1px solid var(--border-decorative);
+}
+.caption-label { margin: 0; color: var(--text-secondary); font-size: 14px; font-weight: 500; }
+.clock { margin: 0; font-size: clamp(64px, 14vw, 120px); color: var(--brand-primary); }
+.card.locked .clock { color: var(--strict-lock); }
+.clock-caption { margin: 0; color: var(--text-secondary); font-size: 16px; max-inline-size: 40ch; line-height: 1.7; }
+.clock-caption.only { color: var(--text-primary); font-size: 24px; font-weight: 700; line-height: 1.4; }
 
-/* Fail-closed states are about the service, not the user's choices: ember headline. */
-.sheet.closed .reason h1 { color: var(--ember); }
+/* No lock running: the reason is the large element and the countdown section disappears. */
+.sheet.no-clock .countdown { display: none; }
 
-.quote { margin: auto 0 0; padding-top: 2rem; max-width: 34rem; color: var(--slate); }
-.quote blockquote { margin: 0 0 0.35rem; font-size: var(--step-1); line-height: 1.4; color: var(--ink); }
-.quote figcaption { font-size: var(--step--1); }
+/* Fail-closed states are about the service, not the user's choices: warning headline. */
+.sheet.closed .reason h1 { color: var(--warning-badge-text); }
+
+.quote { margin: auto 0 0; padding-block-start: var(--s-4); max-inline-size: 38rem; }
+.quote blockquote {
+  margin: 0 0 var(--s-1);
+  padding-inline-start: var(--s-4);
+  border-inline-start: 3px solid var(--heritage-gold);
+  font-size: 20px;
+  font-weight: 500;
+  line-height: 1.8;
+  color: var(--text-primary);
+}
+.quote figcaption { padding-inline-start: var(--s-4); font-size: 14px; color: var(--text-tertiary); }
+.quote figcaption:empty { display: none; }
 
 @media (max-width: 30rem) {
-  .sheet { gap: 1.75rem; }
+  .sheet { gap: var(--s-6); }
+  .card { padding-inline: var(--s-5); }
   .pair-form .row { flex-direction: column; }
 }

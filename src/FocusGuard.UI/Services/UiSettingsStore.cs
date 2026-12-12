@@ -9,6 +9,12 @@ public sealed record UiSettings
     public bool StartMinimized { get; init; }
     public int PomodoroMinutes { get; init; } = 25;
     public long? PomodoroBlockListId { get; init; }
+
+    /// <summary>"ar-SA" or "en-US"; null until the user picks one, which means Arabic.</summary>
+    public string? Language { get; init; }
+
+    /// <summary>Light, Dark or System (the default).</summary>
+    public FocusGuard.UI.Theme.AppearanceMode Appearance { get; init; } = FocusGuard.UI.Theme.AppearanceMode.System;
 }
 
 /// <summary>Stores <see cref="UiSettings"/> as JSON in %LocalAppData%\FocusGuard\ui-settings.json.</summary>

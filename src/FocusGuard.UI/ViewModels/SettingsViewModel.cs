@@ -1,4 +1,4 @@
-using System.Collections.ObjectModel;
+﻿using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.IO;
 using System.Reflection;
@@ -6,14 +6,17 @@ using System.Windows;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using FocusGuard.Core;
+using FocusGuard.Core.Globalization;
 using FocusGuard.Core.Models;
 using FocusGuard.UI.Services;
+using FocusGuard.UI.Theme;
 
 namespace FocusGuard.UI.ViewModels;
 
 public sealed record BrowserRow(string Name, bool Connected, string State);
 
-public sealed record DiagnosticRow(string Label, string Value);
+/// <param name="IsTechnical">Paths and version strings render as an LTR island.</param>
+public sealed record DiagnosticRow(string Label, string Value, bool IsTechnical = false);
 
 public sealed record ActivityRow(string When, string What, string Kind);
 
@@ -21,6 +24,7 @@ public sealed partial class SettingsViewModel : ObservableObject
 {
     private readonly AppServices _app;
     private bool _loadingServiceSettings;
+    private IReadOnlyList<LogEntry>? _logs;
 
     public SettingsViewModel(AppServices app)
     {
@@ -30,8 +34,52 @@ public sealed partial class SettingsViewModel : ObservableObject
         ExtensionFolder = FindExtensionFolder();
         _app.Monitor.Updated += (_, _) => RefreshFromStatus();
         _app.Monitor.Reconnected += async (_, _) => await LoadServiceSettingsAsync();
+        LocalizationService.Instance.LanguageChanged += (_, _) =>
+        {
+            RefreshFromStatus();
+            if (_logs is not null) ShowActivity(_logs);
+            OnPropertyChanged(nameof(IsArabicSelected));
+            OnPropertyChanged(nameof(IsEnglishSelected));
+        };
         RefreshFromStatus();
     }
+
+    // ---- Language and appearance (persisted in the per-user UI settings file) ----
+
+    public bool IsArabicSelected
+    {
+        get => LocalizationService.Instance.IsArabic;
+        set { if (value) SetLanguage(DisplayLanguage.Arabic); }
+    }
+
+    public bool IsEnglishSelected
+    {
+        get => LocalizationService.Instance.IsEnglish;
+        set { if (value) SetLanguage(DisplayLanguage.English); }
+    }
+
+    private void SetLanguage(DisplayLanguage language)
+    {
+        if (LocalizationService.Instance.Language == language) return;
+        _app.UiSettings.Update(s => s with { Language = DisplayCultures.NameOf(language) });
+        LocalizationService.Instance.Apply(language);
+    }
+
+    public bool IsThemeSystem { get => SaudiTheme.Mode == AppearanceMode.System; set { if (value) SetAppearance(AppearanceMode.System); } }
+    public bool IsThemeLight { get => SaudiTheme.Mode == AppearanceMode.Light; set { if (value) SetAppearance(AppearanceMode.Light); } }
+    public bool IsThemeDark { get => SaudiTheme.Mode == AppearanceMode.Dark; set { if (value) SetAppearance(AppearanceMode.Dark); } }
+
+    private void SetAppearance(AppearanceMode mode)
+    {
+        if (SaudiTheme.Mode == mode) return;
+        _app.UiSettings.Update(s => s with { Appearance = mode });
+        SaudiTheme.SetMode(mode);
+        OnPropertyChanged(nameof(IsThemeSystem));
+        OnPropertyChanged(nameof(IsThemeLight));
+        OnPropertyChanged(nameof(IsThemeDark));
+    }
+
+    public string AppVersion => Assembly.GetExecutingAssembly().GetName().Version?.ToString(3) ?? "";
 
     public string ExtensionId => FocusGuardConstants.ExtensionId;
     public string? ExtensionFolder { get; }
@@ -57,7 +105,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         }
         catch (Exception ex) when (ex is UnauthorizedAccessException or System.Security.SecurityException or IOException)
         {
-            _app.Feedback.Problem("Couldn't change startup", "Windows refused to update the sign-in startup entry.");
+            _app.Feedback.Problem(L.T("Set.StartupError"), L.T("Set.StartupErrorBody"));
         }
     }
 
@@ -72,7 +120,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     private async Task SaveDohAsync(bool value)
     {
         var ok = await _app.Feedback.TryAsync(() => _app.Client.SaveSettingsAsync(new ServiceSettings { DohEnforcementEnabled = value }),
-            value ? "Secure DNS will be turned off during web blocks" : "Browsers keep their own secure DNS setting");
+            L.T(value ? "Set.DohOn" : "Set.DohOff"));
         if (!ok) await LoadServiceSettingsAsync(); // put the switch back where the service has it
     }
 
@@ -99,8 +147,8 @@ public sealed partial class SettingsViewModel : ObservableObject
 
         // Turning protection on is always fine; turning it off waits for every lock to end.
         CanChangeDoh = IsConnected && (!DohEnforcement || status?.AnyLockEnforcing == false);
-        DohNote = !IsConnected ? "Connect to the FocusGuard service to change this."
-            : status!.AnyLockEnforcing && DohEnforcement ? "A lock is active, so this stays on until it ends."
+        DohNote = !IsConnected ? L.T("Set.DohNoteOffline")
+            : status!.AnyLockEnforcing && DohEnforcement ? L.T("Set.DohNoteLocked")
             : "";
 
         SyncBrowsers(status);
@@ -115,10 +163,10 @@ public sealed partial class SettingsViewModel : ObservableObject
             var hb = status?.Browsers.FirstOrDefault(b => b.Browser == kv.Key);
             var state = hb switch
             {
-                null => "Not seen yet",
-                { Connected: true } => "Extension online",
-                { LastSeenUtc: { } seen } => $"Last seen {seen.ToLocalTime():t}",
-                _ => "Offline",
+                null => L.T("Set.BrowserNotSeen"),
+                { Connected: true } => L.T("Set.BrowserOnline"),
+                { LastSeenUtc: { } seen } => L.F("Set.BrowserLastSeen", L.Ltr(seen.ToLocalTime().ToString("t", LocalizationService.Instance.Culture))),
+                _ => L.T("Set.BrowserOffline"),
             };
             return new BrowserRow(kv.Value, hb?.Connected == true, state);
         }).ToList();
@@ -132,24 +180,24 @@ public sealed partial class SettingsViewModel : ObservableObject
     {
         var mode = status switch
         {
-            null => "Unknown",
-            { StrictEnforcementAllowed: true } => "Full: blocking and anti-bypass protection",
-            _ when File.Exists(FocusGuardPaths.DevBypassFlagPath) => "Paused by DEV_BYPASS.flag: nothing is enforced",
-            _ => "Developer: blocking only, anti-bypass protection off",
+            null => L.T("Diag.Unknown"),
+            { StrictEnforcementAllowed: true } => L.T("Diag.ModeFull"),
+            _ when File.Exists(FocusGuardPaths.DevBypassFlagPath) => L.T("Diag.ModeBypass"),
+            _ => L.T("Diag.ModeDev"),
         };
 #if DEBUG
-        const string build = "Debug";
+        var build = L.T("Diag.Debug");
 #else
-        const string build = "Release";
+        var build = L.T("Diag.Release");
 #endif
         var rows = new List<DiagnosticRow>
         {
-            new("Service", status is null ? "Not reachable over the named pipe" : $"Connected, version {status.ServiceVersion.Split('+')[0]}"),
-            new("Enforcement", mode),
-            new("Web blocking", status is null ? "Unknown" : status.WebBlockActive ? "On" : "Off"),
-            new("Desktop app", $"{Assembly.GetExecutingAssembly().GetName().Version?.ToString(3)} ({build} build)"),
-            new("Data folder", FocusGuardPaths.DataDirectory),
-            new("Developer kill switch", File.Exists(FocusGuardPaths.DevBypassFlagPath) ? "DEV_BYPASS.flag is present" : "Not present"),
+            new(L.T("Diag.Service"), status is null ? L.T("Diag.ServiceDown") : L.F("Diag.ServiceUp", L.Ltr(status.ServiceVersion.Split('+')[0]))),
+            new(L.T("Diag.Enforcement"), mode),
+            new(L.T("Diag.Web"), status is null ? L.T("Diag.Unknown") : L.T(status.WebBlockActive ? "Diag.On" : "Diag.Off")),
+            new(L.T("Diag.App"), L.F("Diag.AppVersion", L.Ltr(AppVersion), build)),
+            new(L.T("Diag.Data"), FocusGuardPaths.DataDirectory, IsTechnical: true),
+            new(L.T("Diag.Kill"), L.T(File.Exists(FocusGuardPaths.DevBypassFlagPath) ? "Diag.FlagPresent" : "Diag.FlagAbsent")),
         };
 
         if (Diagnostics.SequenceEqual(rows)) return;
@@ -162,32 +210,46 @@ public sealed partial class SettingsViewModel : ObservableObject
     {
         try
         {
-            var logs = await _app.Client.GetLogsAsync(40);
-            Activity.Clear();
-            foreach (var e in logs)
-                Activity.Add(new ActivityRow(e.TimestampUtc.ToLocalTime().ToString("g"), e.Detail, e.Kind.ToString()));
+            _logs = await _app.Client.GetLogsAsync(40);
+            ShowActivity(_logs);
+            if (_logs.Count == 0) _app.Feedback.Info(L.T("Set.ShowActivity"), L.T("Set.ActivityEmpty"));
         }
         catch (ServiceUnavailableException)
         {
-            _app.Feedback.Problem("FocusGuard service isn't running", "Recent activity comes from the service.");
+            _app.Feedback.Problem(L.T("Set.ActivityError"), L.T("Set.ActivityErrorBody"));
+        }
+    }
+
+    /// <summary>Times use the display culture (Gregorian, Western digits); the stored entries stay UTC.</summary>
+    private void ShowActivity(IReadOnlyList<LogEntry> logs)
+    {
+        var culture = LocalizationService.Instance.Culture;
+        Activity.Clear();
+        foreach (var e in logs)
+        {
+            var kind = e.Kind switch
+            {
+                LogKind.Block => L.T("Log.Block"),
+                LogKind.Tamper => L.T("Log.Tamper"),
+                _ => L.T("Log.System"),
+            };
+            Activity.Add(new ActivityRow(e.TimestampUtc.ToLocalTime().ToString("yyyy-MM-dd HH:mm", culture), e.Detail, kind));
         }
     }
 
     [RelayCommand]
-    private void CopyExtensionId() => CopyText(ExtensionId, "Extension ID copied");
+    private void CopyExtensionId() => CopyText(ExtensionId, L.T("Set.IdCopied"));
 
     [RelayCommand]
     private void CopyPairingKey()
     {
         try
         {
-            CopyText(File.ReadAllText(FocusGuardPaths.AuthTokenPath).Trim(), "Pairing key copied",
-                "Paste it into the extension popup, then clear your clipboard.");
+            CopyText(File.ReadAllText(FocusGuardPaths.AuthTokenPath).Trim(), L.T("Set.KeyCopied"), L.T("Set.KeyCopiedBody"));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            _app.Feedback.Problem("Couldn't read the pairing key",
-                $"It's created by the service at {FocusGuardPaths.AuthTokenPath}. Usually browsers pick it up automatically.");
+            _app.Feedback.Problem(L.T("Set.KeyError"), L.F("Set.KeyErrorBody", L.Ltr(FocusGuardPaths.AuthTokenPath)));
         }
     }
 
@@ -201,7 +263,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     private void OpenDataFolder()
     {
         if (Directory.Exists(FocusGuardPaths.DataDirectory)) OpenInExplorer(FocusGuardPaths.DataDirectory);
-        else _app.Feedback.Info("No data folder yet", "The service creates it the first time it runs.");
+        else _app.Feedback.Info(L.T("Set.NoData"), L.T("Set.NoDataBody"));
     }
 
     private void CopyText(string text, string title, string message = "")
@@ -213,7 +275,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         }
         catch (System.Runtime.InteropServices.COMException)
         {
-            _app.Feedback.Problem("Clipboard is busy", "Another app is using the clipboard. Try again.");
+            _app.Feedback.Problem(L.T("Set.ClipboardBusy"), L.T("Set.ClipboardBusyBody"));
         }
     }
 

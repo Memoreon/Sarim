@@ -1,4 +1,4 @@
-using System.Collections.ObjectModel;
+﻿using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using FocusGuard.UI.Services;
@@ -34,7 +34,7 @@ public sealed partial class LocksViewModel : ObservableObject
         if (wizard.ShowDialog() == true)
         {
             await _app.RefreshAllAsync();
-            _app.Feedback.Success("Lock started", wizard.ViewModel.ResultSummary);
+            _app.Feedback.Success(L.T("Locks.Started"), wizard.ViewModel.ResultSummary);
         }
     }
 
@@ -46,7 +46,7 @@ public sealed partial class LocksViewModel : ObservableObject
         if (window.ShowDialog() == true)
         {
             await _app.RefreshAllAsync();
-            _app.Feedback.Success("Unlocked", $"{item.Title} has ended.");
+            _app.Feedback.Success(L.T("Locks.Unlocked"), L.F("Locks.UnlockedBody", item.Title));
         }
     }
 
@@ -54,9 +54,9 @@ public sealed partial class LocksViewModel : ObservableObject
     private async Task RemoveLockAsync(LockItemViewModel? item)
     {
         if (item is null || !item.CanRemove) return;
-        if (!await _app.Feedback.ConfirmAsync("Remove this lock?", $"{item.Title} isn't enforcing right now, so it can be removed.", "Remove lock"))
+        if (!await _app.Feedback.ConfirmAsync(L.T("Locks.RemoveTitle"), L.F("Locks.RemoveBody", item.Title), L.T("Locks.RemoveConfirm")))
             return;
-        if (await _app.Feedback.TryAsync(() => _app.Client.RemoveLockAsync(item.Id), "Lock removed"))
+        if (await _app.Feedback.TryAsync(() => _app.Client.RemoveLockAsync(item.Id), L.T("Locks.Removed")))
             await _app.RefreshAllAsync();
     }
 }

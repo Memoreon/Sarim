@@ -7,17 +7,21 @@
     xmlns:pages="clr-namespace:FocusGuard.UI.Views.Pages"
     xmlns:services="clr-namespace:FocusGuard.UI.Services"
     x:Name="Root"
-    Title="FocusGuard"
+    Title="{DynamicResource Brand.Lockup}"
     Width="1180"
     Height="800"
-    MinWidth="920"
-    MinHeight="620"
+    MinWidth="940"
+    MinHeight="640"
     d:DataContext="{d:DesignInstance Type=services:StatusMonitor}"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     mc:Ignorable="d"
+    Background="{DynamicResource ApplicationBackgroundBrush}"
+    FontFamily="{DynamicResource AppArabicFont}"
+    FlowDirection="{Binding FlowDirection, Source={x:Static services:LocalizationService.Instance}}"
+    Language="{Binding XmlLanguage, Source={x:Static services:LocalizationService.Instance}}"
     ExtendsContentIntoTitleBar="True"
-    WindowBackdropType="Mica"
+    WindowBackdropType="None"
     WindowCornerPreference="Round"
     WindowStartupLocation="CenterScreen"
     Icon="pack://application:,,,/Assets/focusguard.png">
@@ -31,7 +35,7 @@
         <ui:TitleBar
             x:Name="TitleBar"
             Grid.Row="0"
-            Title="FocusGuard"
+            Title="{DynamicResource Brand.Lockup}"
             CloseWindowByDoubleClickOnIcon="False">
             <ui:TitleBar.Icon>
                 <ui:ImageIcon Source="pack://application:,,,/Assets/focusguard.png" />
@@ -43,52 +47,60 @@
             Grid.Row="1"
             IsBackButtonVisible="Collapsed"
             IsPaneToggleVisible="False"
-            OpenPaneLength="232"
+            OpenPaneLength="248"
             PaneDisplayMode="Left"
             TitleBar="{Binding ElementName=TitleBar, Mode=OneWay}">
 
+            <!-- Brand lockup: the current language's name first, the other script beneath it. -->
+            <ui:NavigationView.PaneHeader>
+                <StackPanel Margin="16,4,16,16" Orientation="Horizontal">
+                    <Image Width="32" Height="32" FlowDirection="LeftToRight" Source="pack://application:,,,/Assets/focusguard.png"
+                           RenderOptions.BitmapScalingMode="HighQuality" />
+                    <StackPanel Margin="12,0,0,0" VerticalAlignment="Center">
+                        <TextBlock FontSize="19" FontWeight="Bold" LineHeight="26" Foreground="{DynamicResource TextFillColorPrimaryBrush}"
+                                   Text="{DynamicResource Brand.Name}" />
+                        <TextBlock FontSize="12" Foreground="{DynamicResource TextFillColorTertiaryBrush}" Text="{DynamicResource Brand.Secondary}" />
+                    </StackPanel>
+                </StackPanel>
+            </ui:NavigationView.PaneHeader>
+
             <ui:NavigationView.MenuItems>
                 <ui:NavigationViewItem
-                    Content="Dashboard"
+                    Content="{DynamicResource Nav.Dashboard}"
                     Icon="{ui:SymbolIcon Gauge24}"
                     TargetPageType="{x:Type pages:DashboardPage}" />
                 <ui:NavigationViewItem
-                    Content="Blocklists"
+                    Content="{DynamicResource Nav.Blocklists}"
                     Icon="{ui:SymbolIcon ShieldTask24}"
                     TargetPageType="{x:Type pages:BlocklistsPage}" />
                 <ui:NavigationViewItem
-                    Content="Schedules"
+                    Content="{DynamicResource Nav.Schedules}"
                     Icon="{ui:SymbolIcon CalendarLtr24}"
                     TargetPageType="{x:Type pages:SchedulesPage}" />
                 <ui:NavigationViewItem
-                    Content="Strict locks"
+                    Content="{DynamicResource Nav.Locks}"
                     Icon="{ui:SymbolIcon LockClosed24}"
                     TargetPageType="{x:Type pages:LocksPage}" />
             </ui:NavigationView.MenuItems>
 
             <ui:NavigationView.FooterMenuItems>
                 <ui:NavigationViewItem
-                    Content="Settings"
+                    Content="{DynamicResource Nav.Settings}"
                     Icon="{ui:SymbolIcon Settings24}"
                     TargetPageType="{x:Type pages:SettingsPage}" />
             </ui:NavigationView.FooterMenuItems>
 
             <ui:NavigationView.PaneFooter>
-                <!-- Connection state stays visible on every page. -->
-                <StackPanel Margin="16,8,16,14" Orientation="Horizontal">
-                    <Ellipse
-                        x:Name="ConnectionDot"
-                        Width="8"
-                        Height="8"
-                        Margin="0,0,10,0"
-                        VerticalAlignment="Center"
-                        Fill="{DynamicResource FgPineBrush}" />
-                    <TextBlock
-                        x:Name="ConnectionText"
-                        VerticalAlignment="Center"
-                        Style="{StaticResource Caption}"
-                        Text="Connecting…" />
-                </StackPanel>
+                <!-- Connection state stays visible on every page: tinted pill + dot + words, never colour alone. -->
+                <Border x:Name="ConnectionPill" Margin="16,8,16,16" Style="{StaticResource StatusPill}"
+                        Background="{DynamicResource SurfaceSubtleBrush}">
+                    <StackPanel Orientation="Horizontal">
+                        <Ellipse x:Name="ConnectionDot" Width="8" Height="8" VerticalAlignment="Center"
+                                 Fill="{DynamicResource TextFillColorTertiaryBrush}" />
+                        <TextBlock x:Name="ConnectionText" Style="{StaticResource StatusPillText}"
+                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}" Text="{DynamicResource Conn.Connecting}" />
+                    </StackPanel>
+                </Border>
             </ui:NavigationView.PaneFooter>
 
             <ui:NavigationView.ContentOverlay>
@@ -107,13 +119,20 @@
             Icon="pack://application:,,,/Assets/tray-ready.png"
             LeftClick="OnTrayLeftClick"
             MenuOnRightClick="True"
-            TooltipText="FocusGuard">
+            TooltipText="صَارِم">
             <tray:NotifyIcon.Menu>
-                <ContextMenu>
-                    <MenuItem Click="OnTrayOpen" Header="Open FocusGuard" />
-                    <MenuItem Click="OnTrayLocks" Header="Strict locks" />
+                <!-- Detached popup: direction and font are set here explicitly, not inherited from the window. -->
+                <ContextMenu
+                    x:Name="TrayMenu"
+                    FontFamily="{StaticResource AppArabicFont}"
+                    FlowDirection="{Binding FlowDirection, Source={x:Static services:LocalizationService.Instance}}">
+                    <MenuItem x:Name="TrayOpen" Click="OnTrayOpen" FontWeight="SemiBold" Header="{DynamicResource Tray.Open}" />
+                    <MenuItem x:Name="TrayStatus" Click="OnTrayStatus" Header="{DynamicResource Status.Connecting}" />
                     <Separator />
-                    <MenuItem x:Name="TrayQuit" Click="OnTrayQuit" Header="Quit" />
+                    <MenuItem x:Name="TrayPause" Click="OnTrayPause" Header="{DynamicResource Tray.Pause}" IsEnabled="False" />
+                    <MenuItem Click="OnTrayLocks" Header="{DynamicResource Tray.Locks}" />
+                    <Separator />
+                    <MenuItem x:Name="TrayQuit" Click="OnTrayQuit" Header="{DynamicResource Tray.Exit}" />
                 </ContextMenu>
             </tray:NotifyIcon.Menu>
         </tray:NotifyIcon>

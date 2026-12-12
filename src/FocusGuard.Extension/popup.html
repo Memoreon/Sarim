@@ -1,45 +1,50 @@
 <!doctype html>
-<html lang="en">
+<html lang="ar" dir="rtl">
 <head>
   <meta charset="utf-8">
-  <title>FocusGuard</title>
+  <title>صَارِم — Sarim</title>
+  <link rel="stylesheet" href="assets/css/fonts.css">
   <link rel="stylesheet" href="ui/tokens.css">
   <link rel="stylesheet" href="popup.css">
 </head>
 <body>
   <header class="bar">
-    <span class="mark" id="mark">FocusGuard</span>
-    <span class="status" id="status" data-mode="starting">Connecting</span>
+    <span class="mark" id="mark"><span data-i18n="brand">صَارِم</span><span class="mark-latin" data-i18n="brandSecondary">Sarim</span></span>
+    <button type="button" class="lang-toggle" id="lang-toggle"></button>
   </header>
 
   <section class="now" id="now">
+    <div class="shurfat" aria-hidden="true"></div>
+    <div class="furjat" aria-hidden="true"></div>
+    <span class="pill" id="status" data-mode="starting" data-i18n="status.starting">جارٍ الاتصال</span>
+    <p class="headline" id="headline" data-i18n="popup.checking">جارٍ التحقق مع صَارِم</p>
     <div id="countdown" hidden>
-      <p class="figure clock" id="clock">0:00</p>
+      <p class="caption-label" data-i18n="remaining">الوقت المتبقي</p>
+      <p class="figure clock ltr-token" id="clock" dir="ltr">0:00</p>
       <p class="caption" id="clock-caption"></p>
     </div>
-    <p class="headline" id="headline">Checking with FocusGuard</p>
     <p class="summary" id="summary"></p>
   </section>
 
   <aside class="notice" id="incognito" hidden>
-    <h2 id="incognito-title">Turn on Allow in Incognito</h2>
+    <h2 id="incognito-title"></h2>
     <p id="incognito-detail"></p>
-    <button type="button" id="incognito-button">Open extension settings</button>
+    <button type="button" id="incognito-button" data-i18n="incognito.button">فتح إعدادات الإضافة</button>
   </aside>
 
   <aside class="notice" id="offline" hidden>
-    <h2>FocusGuard service isn’t answering</h2>
-    <p>Websites stay blocked until it’s back. If it doesn’t return, restart the FocusGuard service or your computer.</p>
+    <h2 data-i18n="popup.offlineTitle">خدمة صَارِم لا تستجيب</h2>
+    <p data-i18n="popup.offlineBody"></p>
   </aside>
 
   <aside class="notice" id="pair" hidden>
-    <h2>Connect this browser</h2>
+    <h2 data-i18n="popup.pairTitle">اربط هذا المتصفح</h2>
     <form class="pair-form" id="pair-form">
-      <p>Paste the line from <code>C:\ProgramData\FocusGuard\auth.token</code>.</p>
+      <p><span data-i18n="popup.pairBody"></span> <bdi dir="ltr" class="ltr-token"><code>C:\ProgramData\FocusGuard\auth.token</code></bdi></p>
       <label class="row">
-        <span class="visually-hidden">Connection key</span>
-        <input type="password" autocomplete="off" spellcheck="false" placeholder="Connection key" required>
-        <button type="submit">Connect</button>
+        <span class="visually-hidden" data-i18n="pair.label">مفتاح الاتصال</span>
+        <input type="password" class="ltr-token" dir="ltr" autocomplete="off" spellcheck="false" data-i18n-placeholder="pair.label" required>
+        <button type="submit" data-i18n="pair.connect">اتصال</button>
       </label>
       <p class="error" hidden></p>
     </form>

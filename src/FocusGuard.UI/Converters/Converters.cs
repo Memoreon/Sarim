@@ -21,6 +21,16 @@ public sealed class BoolToVisibilityConverter : IValueConverter
         (value is Visibility.Visible) ^ Invert;
 }
 
+/// <summary>Visible when a count is zero (empty states for lists); collapsed otherwise.</summary>
+public sealed class ZeroToVisibilityConverter : IValueConverter
+{
+    public object Convert(object value, Type targetType, object parameter, CultureInfo culture) =>
+        value is 0 ? Visibility.Visible : Visibility.Collapsed;
+
+    public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture) =>
+        throw new NotSupportedException();
+}
+
 /// <summary>Collapsed when the value is null (or an empty string); <see cref="Invert"/> flips it.</summary>
 public sealed class NullToVisibilityConverter : IValueConverter
 {

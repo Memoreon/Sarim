@@ -1,4 +1,4 @@
-using System.Collections.ObjectModel;
+﻿using System.Collections.ObjectModel;
 using FocusGuard.Core.Models;
 
 namespace FocusGuard.UI.Services;
@@ -23,10 +23,10 @@ public sealed class DataStore(ServiceClient client)
     }
 
     public string BlockListName(long? id) =>
-        id is { } v ? BlockLists.FirstOrDefault(l => l.Id == v)?.Name ?? $"Blocklist {v}" : "Everything";
+        id is { } v ? BlockLists.FirstOrDefault(l => l.Id == v)?.Name ?? L.F("Data.BlocklistN", v) : L.T("Data.Everything");
 
     public string ScheduleName(long? id) =>
-        id is { } v ? Schedules.FirstOrDefault(s => s.Id == v)?.Name ?? $"Schedule {v}" : "";
+        id is { } v ? Schedules.FirstOrDefault(s => s.Id == v)?.Name ?? L.F("Data.ScheduleN", v) : "";
 
     private static void Replace<T>(ObservableCollection<T> target, IEnumerable<T> items)
     {

@@ -1,4 +1,4 @@
-using CommunityToolkit.Mvvm.ComponentModel;
+﻿using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using FocusGuard.UI.Services;
 
@@ -41,8 +41,8 @@ public sealed partial class UnlockViewModel(AppServices app, long lockId, string
     public string ProgressText => Challenge.Length == 0
         ? ""
         : HasTypo
-            ? $"Typo at character {MatchedCount + 1}. Fix it to continue."
-            : $"{MatchedCount} of {Challenge.Length} characters";
+            ? L.F("Unlock.Typo", MatchedCount + 1)
+            : L.F("Unlock.Progress", MatchedCount, Challenge.Length);
 
     public event EventHandler? Completed;
 
@@ -57,7 +57,7 @@ public sealed partial class UnlockViewModel(AppServices app, long lockId, string
         }
         catch (ServiceUnavailableException)
         {
-            Error = "The FocusGuard service isn't reachable.";
+            Error = L.T("Unlock.ErrUnavailable");
         }
         catch (ServiceRequestException ex)
         {
@@ -84,14 +84,14 @@ public sealed partial class UnlockViewModel(AppServices app, long lockId, string
         }
         catch (ServiceUnavailableException)
         {
-            Error = "The FocusGuard service isn't reachable. Nothing was unlocked.";
+            Error = L.T("Unlock.ErrUnavailableSubmit");
         }
         catch (ServiceRequestException ex)
         {
-            var message = ex.Message;
+            var message = ServiceErrors.Describe(ex);
             IsBusy = false;
             await LoadChallengeAsync();
-            if (Error.Length == 0) Error = message + " Here's a new code.";
+            if (Error.Length == 0) Error = L.F("Unlock.NewCode", message);
         }
         finally
         {

@@ -1,0 +1,18 @@
+{
+  "extName": {
+    "message": "صَارِم — Sarim",
+    "description": "Extension name shown in the browser."
+  },
+  "extShortName": {
+    "message": "Sarim",
+    "description": "Short extension name."
+  },
+  "extDescription": {
+    "message": "Enforces your Sarim blocklists in this browser. Works with the Sarim app for Windows.",
+    "description": "Extension description."
+  },
+  "actionTitle": {
+    "message": "Sarim — protection status",
+    "description": "Toolbar button tooltip."
+  }
+}

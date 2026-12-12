@@ -1,11 +1,11 @@
-using System.Collections.ObjectModel;
+﻿using System.Collections.ObjectModel;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Media;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using FocusGuard.Core.Ipc;
 using FocusGuard.Core.Models;
-using FocusGuard.Core.Time;
 using FocusGuard.UI.Services;
 using Wpf.Ui.Controls;
 
@@ -23,6 +23,7 @@ public sealed partial class DashboardViewModel : ObservableObject
         _app.Monitor.Updated += (_, _) => Refresh();
         _app.Data.Changed += (_, _) => SyncPomodoroList();
         PomodoroMinutes = _app.UiSettings.Current.PomodoroMinutes;
+        LocalizationService.Instance.LanguageChanged += (_, _) => Refresh();
         Refresh();
     }
 
@@ -34,6 +35,12 @@ public sealed partial class DashboardViewModel : ObservableObject
     [ObservableProperty] public partial string HeroLine { get; private set; } = "";
     [ObservableProperty] public partial string HeroFigure { get; private set; } = "";
     [ObservableProperty] public partial string HeroDetail { get; private set; } = "";
+
+    /// <summary>True when the hero figure is words ("Unlocked", "Until restart") rather than a countdown.</summary>
+    [ObservableProperty] public partial bool HeroFigureIsText { get; private set; }
+
+    [ObservableProperty] public partial SessionState State { get; private set; }
+    [ObservableProperty] public partial string StateLabel { get; private set; } = "";
 
     [ObservableProperty] public partial string ActiveLockCount { get; private set; } = "0";
     [ObservableProperty] public partial string ActiveLockCaption { get; private set; } = "";
@@ -78,15 +85,16 @@ public sealed partial class DashboardViewModel : ObservableObject
         StartPomodoroCommand.NotifyCanExecuteChanged();
         StartFrozenTurkeyCommand.NotifyCanExecuteChanged();
         OnPropertyChanged(nameof(HasLocks));
+        State = SessionStates.From(_app.Monitor);
+        StateLabel = L.T(State.LabelKey());
 
         if (status is null)
         {
             IsLocked = false;
-            HeroLine = _app.Monitor.HasPolled ? "Can't reach the FocusGuard service." : "Connecting to FocusGuard…";
+            HeroLine = L.T(_app.Monitor.HasPolled ? "Dash.HeroUnreachable" : "Dash.HeroConnecting");
             HeroFigure = "";
-            HeroDetail = _app.Monitor.HasPolled
-                ? "Blocking carries on as long as the service is installed and running. Open Settings to see diagnostics."
-                : "";
+            HeroFigureIsText = false;
+            HeroDetail = _app.Monitor.HasPolled ? L.T("Dash.HeroUnreachableDetail") : "";
             ActiveLockCount = BlockedToday = BrowsersConnected = "–";
             ActiveLockCaption = BrowsersCaption = WebBlockText = "";
             return;
@@ -98,39 +106,38 @@ public sealed partial class DashboardViewModel : ObservableObject
 
         if (longest is null)
         {
-            HeroLine = status.WebBlockActive ? "Blocking is on. Nothing is locked." : "Nothing is blocked or locked right now.";
-            HeroFigure = "Unlocked";
-            HeroDetail = "You can change or stop any blocklist. Start a focus sprint or lock a blocklist when you want to hold yourself to it.";
+            HeroLine = L.T(status.WebBlockActive ? "Dash.HeroBlockingOn" : "Dash.HeroIdle");
+            HeroFigure = L.T("Dash.HeroUnlocked");
+            HeroFigureIsText = true;
+            HeroDetail = L.T("Dash.HeroUnlockedDetail");
         }
         else
         {
-            var target = longest.Type == LockType.FrozenTurkey ? "Your PC" : _app.Data.BlockListName(longest.BlockListId);
-            var subject = longest.Type == LockType.FrozenTurkey ? "Frozen Turkey is on. Your PC stays locked"
-                : longest.BlockListId is null ? "Every blocklist is locked"
-                : $"{target} is locked";
-            HeroLine = longest.RemainingSeconds is null ? subject + "." : subject + " for";
+            var subject = longest.Type == LockType.FrozenTurkey ? L.T("Dash.SubjectFrozen")
+                : longest.BlockListId is null ? L.T("Dash.SubjectAll")
+                : L.F("Dash.SubjectList", _app.Data.BlockListName(longest.BlockListId));
+            HeroLine = L.F(longest.RemainingSeconds is null ? "Dash.HeroLineEnd" : "Dash.HeroLineFor", subject);
             HeroFigure = longest.RemainingSeconds is { } s
-                ? DurationText.Clock(TimeSpan.FromSeconds(s))
-                : longest.Type == LockType.Restart ? "Until restart" : "Until you type the code";
-            HeroDetail = enforcing.Count > 1
-                ? $"{enforcing.Count} locks are active. Locked blocklists can't be edited, paused or deleted until they end."
-                : "Locked blocklists can't be edited, paused or deleted until the lock ends. You can still add more rules.";
+                ? L.Clock(TimeSpan.FromSeconds(s))
+                : L.T(longest.Type == LockType.Restart ? "Dash.UntilRestart" : "Dash.UntilCode");
+            HeroFigureIsText = longest.RemainingSeconds is null;
+            HeroDetail = enforcing.Count > 1 ? L.Plural("Dash.ManyLocks", enforcing.Count) : L.T("Dash.OneLock");
         }
 
-        ActiveLockCount = enforcing.Count.ToString();
-        ActiveLockCaption = enforcing.Count == 1 ? "lock enforcing" : "locks enforcing";
-        BlockedToday = status.BlockedAttemptsToday.ToString("N0");
+        ActiveLockCount = L.N(enforcing.Count);
+        ActiveLockCaption = L.Plural("Dash.StatLocksCaption", enforcing.Count);
+        BlockedToday = L.N(status.BlockedAttemptsToday);
         var connected = status.Browsers.Count(b => b.Connected);
-        BrowsersConnected = connected.ToString();
+        BrowsersConnected = L.N(connected);
         BrowsersCaption = status.Browsers.Count == 0
-            ? "no browser has checked in yet"
-            : $"of {status.Browsers.Count} browsers with the extension online";
-        WebBlockText = status.WebBlockActive ? "Web blocking is on" : "Web blocking is off";
+            ? L.T("Dash.BrowsersNone")
+            : L.Plural("Dash.BrowsersOf", status.Browsers.Count);
+        WebBlockText = L.T(status.WebBlockActive ? "Dash.WebOn" : "Dash.WebOff");
 
         if (_pomodoroLockId is { } id && !status.Locks.Any(l => l.Id == id && l.IsEnforcing))
         {
             _pomodoroLockId = null;
-            _app.Feedback.Success("Focus sprint finished", "Take a five-minute break, then start the next one.");
+            _app.Feedback.Success(L.T("Dash.SessionDoneTitle"), L.T("Dash.SessionDoneBody"));
         }
     }
 
@@ -143,9 +150,9 @@ public sealed partial class DashboardViewModel : ObservableObject
 
         var duration = TimeSpan.FromMinutes(Math.Round(minutes));
         var ok = await _app.Feedback.ConfirmAsync(
-            "Start a focus sprint?",
-            $"{list.Name} will be blocked and locked for {DurationText.Words(duration)}. It can't be stopped early.",
-            "Start sprint");
+            L.T("Dash.SessionConfirmTitle"),
+            L.F("Dash.SessionConfirmBody", list.Name, L.Words(duration)),
+            L.T("Dash.StartSession"));
         if (!ok) return;
 
         await _app.Feedback.TryAsync(async () =>
@@ -153,7 +160,7 @@ public sealed partial class DashboardViewModel : ObservableObject
             var summary = await _app.Client.CreateLockAsync(new CreateLockRequest(LockType.Timer, list.Id, DurationSeconds: duration.TotalSeconds));
             _pomodoroLockId = summary.Id;
             await _app.RefreshAllAsync();
-        }, "Focus sprint started");
+        }, L.T("Dash.SessionStarted"));
     }
 
     private bool CanStartFrozenTurkey() => IsConnected;
@@ -161,44 +168,51 @@ public sealed partial class DashboardViewModel : ObservableObject
     [RelayCommand(CanExecute = nameof(CanStartFrozenTurkey))]
     private async Task StartFrozenTurkeyAsync()
     {
-        var minutes = new NumberBox { Value = 30, Minimum = 5, Maximum = 24 * 60, SmallChange = 5, MaxDecimalPlaces = 0, MinWidth = 160 };
+        var minutes = new NumberBox
+        {
+            Value = 30, Minimum = 5, Maximum = 24 * 60, SmallChange = 5, MaxDecimalPlaces = 0, MinWidth = 160,
+            FlowDirection = FlowDirection.LeftToRight, HorizontalAlignment = HorizontalAlignment.Left,
+        };
+        NumberSubstitution.SetSubstitution(minutes, NumberSubstitutionMethod.European);
         var presets = new WrapPanel { Margin = new Thickness(0, 10, 0, 0) };
         foreach (var preset in FrozenTurkeyPresets)
         {
             var button = new Wpf.Ui.Controls.Button
             {
-                Content = DurationText.Words(TimeSpan.FromMinutes(preset)),
-                Margin = new Thickness(0, 0, 8, 0),
+                Content = L.Words(TimeSpan.FromMinutes(preset)),
+                Margin = new Thickness(0, 0, 8, 8),
+                MinWidth = 88,
             };
             button.Click += (_, _) => minutes.Value = preset;
             presets.Children.Add(button);
         }
 
         var canLock = _app.FrozenTurkey.CanLockWorkstation || !_app.Monitor.IsConnected;
-        var body = new StackPanel { MaxWidth = 460 };
+        var body = new StackPanel { MaxWidth = 480 };
         body.Children.Add(new System.Windows.Controls.TextBlock
         {
             TextWrapping = TextWrapping.Wrap,
-            Text = "Your PC locks right away and locks again every time you sign in, until the time is up. " +
-                   "There's no way to end it early.",
+            LineHeight = 25,
+            Text = L.T("Dash.FreezeDialogBody"),
         });
-        body.Children.Add(new System.Windows.Controls.TextBlock { Text = "Minutes", Margin = new Thickness(0, 16, 0, 6) });
+        body.Children.Add(new System.Windows.Controls.TextBlock { Text = L.T("Dash.Minutes"), Margin = new Thickness(0, 16, 0, 6) });
         body.Children.Add(minutes);
         body.Children.Add(presets);
         if (!canLock)
             body.Children.Add(new InfoBar
             {
                 IsOpen = true, IsClosable = false, Severity = InfoBarSeverity.Informational, Margin = new Thickness(0, 16, 0, 0),
-                Title = "Developer mode",
-                Message = "The lock will be recorded, but this build won't lock the screen (debug build or DEV_BYPASS.flag).",
+                Title = L.T("Dash.FreezeDevTitle"),
+                Message = L.T("Dash.FreezeDevBody"),
             });
 
         var dialog = new ContentDialog
         {
-            Title = "Start Frozen Turkey?",
+            Title = L.T("Dash.FreezeDialogTitle"),
             Content = body,
-            PrimaryButtonText = "Lock my PC",
-            CloseButtonText = "Cancel",
+            PrimaryButtonText = L.T("Dash.FreezeConfirm"),
+            CloseButtonText = L.T("Common.Cancel"),
+            FlowDirection = LocalizationService.Instance.FlowDirection,
             PrimaryButtonAppearance = ControlAppearance.Danger,
         };
         if (await _app.Feedback.Dialogs.ShowAsync(dialog, CancellationToken.None) != ContentDialogResult.Primary) return;
@@ -208,6 +222,6 @@ public sealed partial class DashboardViewModel : ObservableObject
         {
             await _app.Client.CreateLockAsync(new CreateLockRequest(LockType.FrozenTurkey, DurationSeconds: Math.Round(value) * 60));
             await _app.RefreshAllAsync();
-        }, "Frozen Turkey started");
+        }, L.T("Dash.FreezeStarted"));
     }
 }

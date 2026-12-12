@@ -15,6 +15,9 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
 
+// The popup speaks Arabic by default (uiLang unset); English if the toggle was used.
+const CONNECTED = ['متصل', 'Connected'];
+
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repo = path.resolve(here, '..', '..', '..');
 const extensionDir = path.join(repo, 'src', 'FocusGuard.Extension');
@@ -233,7 +236,7 @@ try {
   await popup.setViewportSize({ width: 340, height: 600 });
   await popup.goto(`chrome-extension://${extensionId}/popup.html`);
   await popup.waitForFunction(() => document.getElementById('status').dataset.mode === 'online', null, { timeout: 8000 }).catch(() => {});
-  check('popup shows Connected', (await popup.textContent('#status')) === 'Connected');
+  check('popup shows Connected (Arabic by default)', CONNECTED.includes(await popup.textContent('#status')));
   check('popup shows the incognito prompt', await popup.isVisible('#incognito'));
   check('popup shows the countdown', await popup.isVisible('#countdown'));
   await popup.screenshot({ path: path.join(shots, 'popup.png'), fullPage: true });
@@ -261,7 +264,7 @@ try {
   await popup2.setViewportSize({ width: 340, height: 600 });
   await popup2.goto(`chrome-extension://${extensionId}/popup.html`);
   await popup2.waitForFunction(() => document.getElementById('status').dataset.mode === 'online', null, { timeout: 8000 }).catch(() => {});
-  check('popup hides the incognito prompt once allowed', (await popup2.textContent('#status')) === 'Connected' && !(await popup2.isVisible('#incognito')));
+  check('popup hides the incognito prompt once allowed', CONNECTED.includes(await popup2.textContent('#status')) && !(await popup2.isVisible('#incognito')));
   await popup2.screenshot({ path: path.join(shots, 'popup-allowed.png'), fullPage: true });
   await popup2.close();
 

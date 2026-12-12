@@ -1,5 +1,6 @@
 ﻿using System.Windows;
 using FocusGuard.Core.Enforcement;
+using FocusGuard.Core.Globalization;
 using FocusGuard.UI.Services;
 using FocusGuard.UI.Theme;
 using FocusGuard.UI.ViewModels;
@@ -37,7 +38,8 @@ public partial class App : Application
         DispatcherUnhandledException += (_, args) =>
         {
             LogError(args.Exception);
-            System.Windows.MessageBox.Show(args.Exception.Message, "FocusGuard ran into a problem", MessageBoxButton.OK, MessageBoxImage.Error);
+            var rtl = LocalizationService.Instance.IsRightToLeft ? MessageBoxOptions.RtlReading | MessageBoxOptions.RightAlign : MessageBoxOptions.None;
+            System.Windows.MessageBox.Show(args.Exception.Message, L.T("App.ErrorTitle"), MessageBoxButton.OK, MessageBoxImage.Error, MessageBoxResult.OK, rtl);
             args.Handled = true;
         };
 #if DEBUG
@@ -49,9 +51,12 @@ public partial class App : Application
         System.Diagnostics.PresentationTraceSources.DataBindingSource.Switch.Level = System.Diagnostics.SourceLevels.Error;
         System.Diagnostics.Trace.AutoFlush = true;
 #endif
-        ThemeTokens.Initialize();
-
         var uiSettings = new UiSettingsStore();
+
+        // Arabic (ar-SA, Gregorian calendar, Western digits) unless the user chose English; set before any window exists.
+        LocalizationService.Instance.Apply(DisplayCultures.Parse(uiSettings.Current.Language));
+        SaudiTheme.Initialize(uiSettings.Current.Appearance);
+
         var client = ServiceClient.CreateDefault(TimeSpan.FromSeconds(2));
         var monitor = new StatusMonitor(client);
         var data = new DataStore(client);

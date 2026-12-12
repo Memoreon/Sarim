@@ -5,67 +5,111 @@
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+    xmlns:services="clr-namespace:FocusGuard.UI.Services"
     xmlns:vm="clr-namespace:FocusGuard.UI.ViewModels"
     d:DataContext="{d:DesignInstance Type=vm:SettingsViewModel}"
     mc:Ignorable="d"
+    FontFamily="{DynamicResource AppArabicFont}"
+    FlowDirection="{Binding FlowDirection, Source={x:Static services:LocalizationService.Instance}}"
     Foreground="{DynamicResource TextFillColorPrimaryBrush}"
-    Title="Settings">
+    Title="{DynamicResource Nav.Settings}">
+
+    <Page.Resources>
+        <Style x:Key="CardHeaderTitle" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="15" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+        </Style>
+        <Style x:Key="ChoiceButton" TargetType="RadioButton" BasedOn="{StaticResource {x:Type RadioButton}}">
+            <Setter Property="Margin" Value="16,0,0,0" />
+            <Setter Property="MinWidth" Value="80" />
+        </Style>
+    </Page.Resources>
 
     <ScrollViewer VerticalScrollBarVisibility="Auto">
         <StackPanel Style="{StaticResource PageColumn}">
-            <TextBlock Style="{StaticResource PageTitle}" Text="Settings" />
+            <TextBlock Style="{StaticResource PageTitle}" Text="{DynamicResource Nav.Settings}" />
+
+            <!-- Language and appearance -->
+            <TextBlock Style="{StaticResource SectionTitle}" Text="{DynamicResource Set.LanguageSection}" />
+            <ui:CardControl Icon="{ui:SymbolIcon LocalLanguage24}">
+                <ui:CardControl.Header>
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource CardHeaderTitle}" Text="{DynamicResource Set.Language}" />
+                        <TextBlock Style="{StaticResource Caption}" Text="{DynamicResource Set.LanguageBody}" />
+                    </StackPanel>
+                </ui:CardControl.Header>
+                <StackPanel Orientation="Horizontal">
+                    <!-- Each language names itself, in its own script and direction. -->
+                    <RadioButton Style="{StaticResource ChoiceButton}" GroupName="Language" FlowDirection="RightToLeft"
+                                 Content="{DynamicResource Lang.Arabic}" IsChecked="{Binding IsArabicSelected}" />
+                    <RadioButton Style="{StaticResource ChoiceButton}" GroupName="Language" FlowDirection="LeftToRight"
+                                 Content="{DynamicResource Lang.English}" IsChecked="{Binding IsEnglishSelected}" />
+                </StackPanel>
+            </ui:CardControl>
+            <ui:CardControl Margin="0,4,0,0" Icon="{ui:SymbolIcon DarkTheme24}">
+                <ui:CardControl.Header>
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource CardHeaderTitle}" Text="{DynamicResource Set.Appearance}" />
+                        <TextBlock Style="{StaticResource Caption}" Text="{DynamicResource Set.AppearanceBody}" />
+                    </StackPanel>
+                </ui:CardControl.Header>
+                <StackPanel Orientation="Horizontal">
+                    <RadioButton Style="{StaticResource ChoiceButton}" GroupName="Appearance" Content="{DynamicResource Set.ThemeLight}" IsChecked="{Binding IsThemeLight}" />
+                    <RadioButton Style="{StaticResource ChoiceButton}" GroupName="Appearance" Content="{DynamicResource Set.ThemeDark}" IsChecked="{Binding IsThemeDark}" />
+                    <RadioButton Style="{StaticResource ChoiceButton}" GroupName="Appearance" Content="{DynamicResource Set.ThemeSystem}" IsChecked="{Binding IsThemeSystem}" />
+                </StackPanel>
+            </ui:CardControl>
 
             <!-- Startup -->
-            <TextBlock Style="{StaticResource SectionTitle}" Text="Startup" />
+            <TextBlock Style="{StaticResource SectionTitle}" Text="{DynamicResource Set.Startup}" />
             <ui:CardControl Icon="{ui:SymbolIcon Desktop24}">
                 <ui:CardControl.Header>
                     <StackPanel>
-                        <TextBlock FontWeight="SemiBold" Text="Start FocusGuard when I sign in" />
-                        <TextBlock Style="{StaticResource Caption}" Text="Opens in the system tray. Needed for Frozen Turkey to re-lock the screen." />
+                        <TextBlock Style="{StaticResource CardHeaderTitle}" Text="{DynamicResource Set.LaunchTitle}" />
+                        <TextBlock Style="{StaticResource Caption}" Text="{DynamicResource Set.LaunchBody}" />
                     </StackPanel>
                 </ui:CardControl.Header>
-                <ui:ToggleSwitch AutomationProperties.Name="Start when I sign in" IsChecked="{Binding LaunchAtSignIn}" />
+                <ui:ToggleSwitch AutomationProperties.Name="{DynamicResource Set.LaunchA11y}" IsChecked="{Binding LaunchAtSignIn}" />
             </ui:CardControl>
             <ui:CardControl Margin="0,4,0,0" Icon="{ui:SymbolIcon Window24}">
                 <ui:CardControl.Header>
                     <StackPanel>
-                        <TextBlock FontWeight="SemiBold" Text="Open in the tray" />
-                        <TextBlock Style="{StaticResource Caption}" Text="Start without showing this window. Closing the window always keeps FocusGuard in the tray." />
+                        <TextBlock Style="{StaticResource CardHeaderTitle}" Text="{DynamicResource Set.TrayTitle}" />
+                        <TextBlock Style="{StaticResource Caption}" Text="{DynamicResource Set.TrayBody}" />
                     </StackPanel>
                 </ui:CardControl.Header>
-                <ui:ToggleSwitch AutomationProperties.Name="Open in the tray" IsChecked="{Binding StartMinimized}" />
+                <ui:ToggleSwitch AutomationProperties.Name="{DynamicResource Set.TrayTitle}" IsChecked="{Binding StartMinimized}" />
             </ui:CardControl>
 
             <!-- Web blocking -->
-            <TextBlock Style="{StaticResource SectionTitle}" Text="Web blocking" />
+            <TextBlock Style="{StaticResource SectionTitle}" Text="{DynamicResource Set.Web}" />
             <ui:CardControl Icon="{ui:SymbolIcon Globe24}">
                 <ui:CardControl.Header>
                     <StackPanel>
-                        <TextBlock FontWeight="SemiBold" Text="Turn off secure DNS in browsers during web blocks" />
-                        <TextBlock Style="{StaticResource Caption}" MaxWidth="560" HorizontalAlignment="Left"
-                                   Text="Chrome, Edge and Brave can look up sites over encrypted DNS, which skips FocusGuard's website blocking. Their previous setting comes back when blocks end." />
-                        <TextBlock Margin="0,4,0,0" Foreground="{DynamicResource FgEmberBrush}" Style="{StaticResource Caption}"
+                        <TextBlock Style="{StaticResource CardHeaderTitle}" Text="{DynamicResource Set.DohTitle}" />
+                        <TextBlock Style="{StaticResource Caption}" MaxWidth="600" HorizontalAlignment="Left" Text="{DynamicResource Set.DohBody}" />
+                        <TextBlock Margin="0,4,0,0" Foreground="{DynamicResource StrictLockBadgeTextBrush}" Style="{StaticResource Caption}"
                                    Text="{Binding DohNote}" Visibility="{Binding DohNote, Converter={StaticResource NullToCollapsed}}" />
                     </StackPanel>
                 </ui:CardControl.Header>
-                <ui:ToggleSwitch AutomationProperties.Name="Turn off secure DNS during web blocks"
+                <ui:ToggleSwitch AutomationProperties.Name="{DynamicResource Set.DohA11y}"
                                  IsChecked="{Binding DohEnforcement}" IsEnabled="{Binding CanChangeDoh}" />
             </ui:CardControl>
 
             <!-- Extension -->
-            <TextBlock Style="{StaticResource SectionTitle}" Text="Browser extension" />
-            <ui:Card Padding="20">
+            <TextBlock Style="{StaticResource SectionTitle}" Text="{DynamicResource Set.Extension}" />
+            <Border Padding="20" Style="{StaticResource SaudiCard}">
                 <StackPanel>
-                    <TextBlock Style="{StaticResource BodyText}"
-                               Text="The extension blocks individual pages, address words and page titles, and shows the blocked page. With full protection on, a browser that's running without it is closed during web blocks." />
+                    <TextBlock Style="{StaticResource BodyText}" Text="{DynamicResource Set.ExtBody}" />
 
                     <ItemsControl Margin="0,16,0,0" ItemsSource="{Binding Browsers}">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate DataType="{x:Type vm:BrowserRow}">
                                 <Grid Margin="0,0,0,6">
                                     <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="18" />
-                                        <ColumnDefinition Width="170" />
+                                        <ColumnDefinition Width="20" />
+                                        <ColumnDefinition Width="Auto" MinWidth="172" />
                                         <ColumnDefinition Width="*" />
                                     </Grid.ColumnDefinitions>
                                     <Ellipse Width="8" Height="8" HorizontalAlignment="Left">
@@ -74,82 +118,124 @@
                                                 <Setter Property="Fill" Value="{DynamicResource TextFillColorTertiaryBrush}" />
                                                 <Style.Triggers>
                                                     <DataTrigger Binding="{Binding Connected}" Value="True">
-                                                        <Setter Property="Fill" Value="{DynamicResource FgPineBrush}" />
+                                                        <Setter Property="Fill" Value="{DynamicResource BrandPrimaryBrush}" />
                                                     </DataTrigger>
                                                 </Style.Triggers>
                                             </Style>
                                         </Ellipse.Style>
                                     </Ellipse>
-                                    <TextBlock Grid.Column="1" Text="{Binding Name}" />
-                                    <TextBlock Grid.Column="2" Style="{StaticResource Caption}" FontSize="13" Text="{Binding State}" />
+                                    <!-- Product names stay Latin and LTR. -->
+                                    <TextBlock Grid.Column="1" Margin="0,0,12,0" FlowDirection="LeftToRight" HorizontalAlignment="Left"
+                                               FontSize="14" Text="{Binding Name}" />
+                                    <TextBlock Grid.Column="2" Style="{StaticResource SecondaryText}" Text="{Binding State}" />
                                 </Grid>
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
 
-                    <TextBlock Margin="0,16,0,8" FontWeight="SemiBold" Text="Set it up in each browser" />
-                    <!-- These steps are a real sequence, so they're numbered. -->
-                    <TextBlock Style="{StaticResource BodyText}" LineHeight="24">
-                        <Run Text="1.  Open the extensions page (chrome://extensions, edge://extensions or brave://extensions) and turn on Developer mode." /><LineBreak />
-                        <Run Text="2.  Choose Load unpacked and select the FocusGuard extension folder." /><LineBreak />
-                        <Run Text="3.  Open the extension's Details and turn on Allow in Incognito (InPrivate in Edge)." /><LineBreak />
-                        <Run Text="4.  If the popup asks for a pairing key, copy it below and paste it in." />
-                    </TextBlock>
+                    <TextBlock Margin="0,16,0,8" Style="{StaticResource CardTitle}" Text="{DynamicResource Set.Setup}" />
+                    <!-- A real sequence, so numbered. URLs sit on their own LTR line. -->
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource BodyText}" Text="{DynamicResource Set.Step1}" />
+                        <TextBlock Margin="16,2,0,6" Style="{StaticResource LtrToken}" FontFamily="{StaticResource TranscribeFont}" FontSize="13"
+                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                   Text="chrome://extensions · edge://extensions · brave://extensions" />
+                        <TextBlock Style="{StaticResource BodyText}" Text="{DynamicResource Set.Step2}" />
+                        <TextBlock Style="{StaticResource BodyText}" Text="{DynamicResource Set.Step3}" />
+                        <TextBlock Style="{StaticResource BodyText}" Text="{DynamicResource Set.Step4}" />
+                    </StackPanel>
 
                     <WrapPanel Margin="0,16,0,0">
-                        <ui:Button Command="{Binding OpenExtensionFolderCommand}" Content="Open extension folder" Icon="{ui:SymbolIcon FolderOpen24}"
+                        <ui:Button Margin="0,0,8,8" Command="{Binding OpenExtensionFolderCommand}" Content="{DynamicResource Set.OpenFolder}" Icon="{ui:SymbolIcon FolderOpen24}"
                                    IsEnabled="{Binding HasExtensionFolder}" />
-                        <ui:Button Margin="8,0,0,0" Command="{Binding CopyPairingKeyCommand}" Content="Copy pairing key" Icon="{ui:SymbolIcon Copy24}" />
-                        <ui:Button Margin="8,0,0,0" Command="{Binding CopyExtensionIdCommand}" Content="Copy extension ID" Icon="{ui:SymbolIcon PuzzlePiece24}" />
+                        <ui:Button Margin="0,0,8,8" Command="{Binding CopyPairingKeyCommand}" Content="{DynamicResource Set.CopyKey}" Icon="{ui:SymbolIcon Copy24}" />
+                        <ui:Button Margin="0,0,8,8" Command="{Binding CopyExtensionIdCommand}" Content="{DynamicResource Set.CopyId}" Icon="{ui:SymbolIcon PuzzlePiece24}" />
                     </WrapPanel>
-                    <TextBlock Margin="0,8,0,0" Style="{StaticResource Caption}">
-                        <Run Text="Extension ID " /><Run FontFamily="{StaticResource TranscribeFont}" Text="{Binding ExtensionId, Mode=OneWay}" />
-                    </TextBlock>
+                    <StackPanel Margin="0,4,0,0" Orientation="Horizontal">
+                        <TextBlock Style="{StaticResource Caption}" Text="{DynamicResource Set.ExtId}" />
+                        <TextBlock Margin="8,0,0,0" Style="{StaticResource LtrToken}" FontFamily="{StaticResource TranscribeFont}" FontSize="12"
+                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}" Text="{Binding ExtensionId, Mode=OneWay}" />
+                    </StackPanel>
                 </StackPanel>
-            </ui:Card>
+            </Border>
 
             <!-- Diagnostics -->
-            <TextBlock Style="{StaticResource SectionTitle}" Text="Diagnostics" />
-            <ui:Card Padding="20">
+            <TextBlock Style="{StaticResource SectionTitle}" Text="{DynamicResource Set.Diagnostics}" />
+            <Border Padding="20" Style="{StaticResource SaudiCard}">
                 <StackPanel>
-                    <TextBlock Margin="0,0,0,12" Style="{StaticResource Caption}" FontSize="13"
-                               Text="Read-only. Nothing here changes how FocusGuard blocks." />
+                    <TextBlock Margin="0,0,0,12" Style="{StaticResource SecondaryText}" Text="{DynamicResource Set.DiagLead}" />
                     <ItemsControl ItemsSource="{Binding Diagnostics}">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate DataType="{x:Type vm:DiagnosticRow}">
                                 <Grid Margin="0,0,0,8">
                                     <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="190" />
+                                        <ColumnDefinition Width="Auto" MinWidth="200" />
                                         <ColumnDefinition Width="*" />
                                     </Grid.ColumnDefinitions>
-                                    <TextBlock Style="{StaticResource Caption}" FontSize="13" Text="{Binding Label}" />
-                                    <TextBlock Grid.Column="1" Style="{StaticResource BodyText}" Text="{Binding Value}" />
+                                    <TextBlock Margin="0,0,12,0" Style="{StaticResource SecondaryText}" Text="{Binding Label}" />
+                                    <TextBlock Grid.Column="1" Text="{Binding Value}">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock" BasedOn="{StaticResource BodyText}">
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding IsTechnical}" Value="True">
+                                                        <Setter Property="FlowDirection" Value="LeftToRight" />
+                                                        <Setter Property="HorizontalAlignment" Value="Left" />
+                                                        <Setter Property="NumberSubstitution.Substitution" Value="European" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
                                 </Grid>
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
                     <WrapPanel Margin="0,8,0,0">
-                        <ui:Button Command="{Binding OpenDataFolderCommand}" Content="Open data folder" Icon="{ui:SymbolIcon FolderOpen24}" />
-                        <ui:Button Margin="8,0,0,0" Command="{Binding LoadActivityCommand}" Content="Show recent activity" Icon="{ui:SymbolIcon Document24}" />
+                        <ui:Button Margin="0,0,8,8" Command="{Binding OpenDataFolderCommand}" Content="{DynamicResource Set.OpenData}" Icon="{ui:SymbolIcon FolderOpen24}" />
+                        <ui:Button Margin="0,0,8,8" Command="{Binding LoadActivityCommand}" Content="{DynamicResource Set.ShowActivity}" Icon="{ui:SymbolIcon Document24}" />
                     </WrapPanel>
                     <ItemsControl Margin="0,16,0,0" ItemsSource="{Binding Activity}">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate DataType="{x:Type vm:ActivityRow}">
                                 <Grid Margin="0,0,0,4">
                                     <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="150" />
-                                        <ColumnDefinition Width="70" />
+                                        <ColumnDefinition Width="Auto" MinWidth="136" />
+                                        <ColumnDefinition Width="Auto" MinWidth="72" />
                                         <ColumnDefinition Width="*" />
                                     </Grid.ColumnDefinitions>
-                                    <TextBlock FontFamily="{StaticResource FigureFont}" Style="{StaticResource Caption}" FontSize="13" Text="{Binding When}" />
-                                    <TextBlock Grid.Column="1" Style="{StaticResource Caption}" FontSize="13" Text="{Binding Kind}" />
-                                    <TextBlock Grid.Column="2" Style="{StaticResource BodyText}" FontSize="13" Text="{Binding What}" />
+                                    <TextBlock Margin="0,0,12,0" Style="{StaticResource LtrToken}" FontSize="13" Typography.NumeralAlignment="Tabular"
+                                               Foreground="{DynamicResource TextFillColorSecondaryBrush}" Text="{Binding When}" />
+                                    <TextBlock Grid.Column="1" Margin="0,0,12,0" Style="{StaticResource SecondaryText}" Text="{Binding Kind}" />
+                                    <TextBlock Grid.Column="2" Style="{StaticResource SecondaryText}" Foreground="{DynamicResource TextFillColorPrimaryBrush}" Text="{Binding What}" />
                                 </Grid>
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
                 </StackPanel>
-            </ui:Card>
+            </Border>
+
+            <!-- About -->
+            <TextBlock Style="{StaticResource SectionTitle}" Text="{DynamicResource Set.About}" />
+            <Border Padding="20" Style="{StaticResource SaudiCard}">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <Image Width="48" Height="48" VerticalAlignment="Top" FlowDirection="LeftToRight"
+                           RenderOptions.BitmapScalingMode="HighQuality" Source="pack://application:,,,/Assets/focusguard.png" />
+                    <StackPanel Grid.Column="1" Margin="16,0,0,0">
+                        <TextBlock FontSize="22" FontWeight="Bold" LineHeight="30" Text="{DynamicResource Brand.Lockup}" />
+                        <StackPanel Margin="0,2,0,0" Orientation="Horizontal">
+                            <TextBlock Style="{StaticResource SecondaryText}" Text="{DynamicResource About.Version}" />
+                            <TextBlock Margin="6,0,0,0" Style="{StaticResource LtrToken}" FontSize="13"
+                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}" Text="{Binding AppVersion, Mode=OneWay}" />
+                        </StackPanel>
+                        <TextBlock Margin="0,8,0,0" Style="{StaticResource BodyText}" Text="{DynamicResource About.Body}" />
+                        <TextBlock Margin="0,8,0,0" Style="{StaticResource Caption}" Text="{DynamicResource About.Font}" />
+                    </StackPanel>
+                </Grid>
+            </Border>
         </StackPanel>
     </ScrollViewer>
 </Page>

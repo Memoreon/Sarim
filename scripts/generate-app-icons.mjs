@@ -7,8 +7,8 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const outDir = join(dirname(fileURLToPath(import.meta.url)), '..', 'src', 'FocusGuard.UI', 'Assets');
-const PINE = [0x2b, 0x6b, 0x68];
-const EMBER = [0xa3, 0x49, 0x2c];
+const EMERALD = [0x18, 0x83, 0x54]; // Sarim brand primary (#188354)
+const CRIMSON = [0xd9, 0x2d, 0x20]; // strict-lock crimson (#D92D20)
 const WHITE = [0xff, 0xff, 0xff];
 
 const shader = (disc) => (x, y) => {
@@ -75,8 +75,8 @@ function ico(sizes, shade) {
 }
 
 mkdirSync(outDir, { recursive: true });
-writeFileSync(join(outDir, 'focusguard.ico'), ico([16, 24, 32, 48, 256], shader(PINE)));
-writeFileSync(join(outDir, 'focusguard.png'), render(64, shader(PINE)));
-writeFileSync(join(outDir, 'tray-ready.png'), render(32, shader(PINE)));
-writeFileSync(join(outDir, 'tray-locked.png'), render(32, shader(EMBER)));
+writeFileSync(join(outDir, 'focusguard.ico'), ico([16, 24, 32, 48, 256], shader(EMERALD)));
+writeFileSync(join(outDir, 'focusguard.png'), render(64, shader(EMERALD)));
+writeFileSync(join(outDir, 'tray-ready.png'), render(32, shader(EMERALD)));
+writeFileSync(join(outDir, 'tray-locked.png'), render(32, shader(CRIMSON)));
 console.log(`Wrote app icons to ${outDir}`);

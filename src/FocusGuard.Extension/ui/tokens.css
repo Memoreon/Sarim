@@ -1,39 +1,131 @@
-/* FocusGuard extension tokens. Cool mist ground, slate ink, pine for "all good", ember for "act on this".
-   Type: Bahnschrift (Windows' DIN) for figures and headings; Segoe UI Variable for reading text. */
+/* صَارِم (Sarim) extension tokens: the same WCAG-checked palette as the desktop app (SaudiLight / SaudiDark).
+   Emerald for "protected", crimson only for strict locks, gold/lavender as heritage accents.
+   Layout uses logical properties throughout, so the pages mirror cleanly between dir="rtl" and dir="ltr". */
 :root {
-  color-scheme: light dark;
+  color-scheme: light;
 
-  --mist: #e6ecee;
-  --paper: #f3f6f7;
-  --ink: #15232b;
-  --slate: #52646c;
-  --rule: #c3ced3;
-  --pine: #2b6b68;
-  --ember: #a3492c;
+  --app-canvas: #F9FAFB;
+  --surface-elevated: #FFFFFF;
+  --surface-subtle: #F3F4F6;
+  --border-decorative: #E5E7EB;
+  --border-interactive: #6C737F;
+  --text-primary: #161616;
+  --text-secondary: #384250;
+  --text-tertiary: #6C737F;
 
-  --face-figure: "Bahnschrift", "DIN Alternate", "Arial Narrow", system-ui, sans-serif;
-  --face-text: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  --brand-primary: #188354;
+  --brand-primary-hover: #166A45;
+  --brand-primary-active: #104631;
+  --on-brand-primary: #FFFFFF;
+  --brand-primary-subtle: #ECFDF3;
+  --focus-ring: #188354;
 
-  /* Type scale (perfect fourth from 15px). */
-  --step--1: 0.8125rem;
-  --step-0: 0.9375rem;
-  --step-1: 1.25rem;
-  --step-2: 1.6875rem;
-  --step-3: 2.25rem;
+  --heritage-gold: #DBA102;
+  --heritage-gold-badge-text: #855A00;
+  --heritage-gold-badge-surface: #FEF9E7;
+  --heritage-lavender: #80519F;
+  --heritage-lavender-badge-surface: #F4EBFA;
 
-  --focus: 0 0 0 2px var(--mist), 0 0 0 4px var(--pine);
+  --success: #079455;
+  --success-badge-text: #166A45;
+  --success-badge-surface: #ECFDF3;
+  --strict-lock: #D92D20;
+  --strict-lock-badge-text: #B42318;
+  --strict-lock-badge-surface: #FEF3F2;
+  --warning: #DC6803;
+  --warning-badge-text: #B54708;
+  --warning-badge-surface: #FFFAEB;
+  --info: #1570EF;
+  --info-badge-text: #175CD3;
+  --info-badge-surface: #EFF8FF;
+
+  --shurfat: url('../assets/img/shurfat.svg');
+
+  --face: 'IBM Plex Sans Arabic', 'Segoe UI', Tahoma, sans-serif;
+  --mono: 'Cascadia Mono', Consolas, monospace;
+
+  /* 4px spacing ramp. */
+  --s-1: 4px; --s-2: 8px; --s-3: 12px; --s-4: 16px; --s-5: 20px; --s-6: 24px; --s-8: 32px; --s-10: 40px; --s-12: 48px;
+
+  --radius-control: 8px;
+  --radius-card: 12px;
+  --radius-hero: 16px;
+
+  --focus: 0 0 0 2px var(--app-canvas), 0 0 0 4px var(--focus-ring);
 }
 
+/* Dark: follows the system unless a page pins data-theme. */
 @media (prefers-color-scheme: dark) {
-  :root {
-    --mist: #10191e;
-    --paper: #172329;
-    --ink: #e2e9eb;
-    --slate: #8fa1a8;
-    --rule: #283840;
-    --pine: #79b5af;
-    --ember: #e08a6c;
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --app-canvas: #0D121C;
+    --surface-elevated: #161E2E;
+    --surface-subtle: #1F2A37;
+    --border-decorative: #2A3548;
+    --border-interactive: #6C737F;
+    --text-primary: #F9FAFB;
+    --text-secondary: #D2D6DB;
+    --text-tertiary: #9DA4AE;
+    --brand-primary: #34B87A;
+    --brand-primary-hover: #2AA36A;
+    --brand-primary-active: #1B8354;
+    --on-brand-primary: #062116;
+    --brand-primary-subtle: #132924;
+    --focus-ring: #34B87A;
+    --heritage-gold: #F5C438;
+    --heritage-gold-badge-text: #F5C438;
+    --heritage-gold-badge-surface: #2B2410;
+    --heritage-lavender: #B68FD1;
+    --heritage-lavender-badge-surface: #231A2E;
+    --success: #54C78E;
+    --success-badge-text: #54C78E;
+    --success-badge-surface: #132924;
+    --strict-lock: #F97066;
+    --strict-lock-badge-text: #F97066;
+    --strict-lock-badge-surface: #2E1618;
+    --warning: #FDB022;
+    --warning-badge-text: #FDB022;
+    --warning-badge-surface: #2E2210;
+    --info: #53B1FD;
+    --info-badge-text: #53B1FD;
+    --info-badge-surface: #132238;
+    --shurfat: url('../assets/img/shurfat-dark.svg');
   }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --app-canvas: #0D121C;
+  --surface-elevated: #161E2E;
+  --surface-subtle: #1F2A37;
+  --border-decorative: #2A3548;
+  --border-interactive: #6C737F;
+  --text-primary: #F9FAFB;
+  --text-secondary: #D2D6DB;
+  --text-tertiary: #9DA4AE;
+  --brand-primary: #34B87A;
+  --brand-primary-hover: #2AA36A;
+  --brand-primary-active: #1B8354;
+  --on-brand-primary: #062116;
+  --brand-primary-subtle: #132924;
+  --focus-ring: #34B87A;
+  --heritage-gold: #F5C438;
+  --heritage-gold-badge-text: #F5C438;
+  --heritage-gold-badge-surface: #2B2410;
+  --heritage-lavender: #B68FD1;
+  --heritage-lavender-badge-surface: #231A2E;
+  --success: #54C78E;
+  --success-badge-text: #54C78E;
+  --success-badge-surface: #132924;
+  --strict-lock: #F97066;
+  --strict-lock-badge-text: #F97066;
+  --strict-lock-badge-surface: #2E1618;
+  --warning: #FDB022;
+  --warning-badge-text: #FDB022;
+  --warning-badge-surface: #2E2210;
+  --info: #53B1FD;
+  --info-badge-text: #53B1FD;
+  --info-badge-surface: #132238;
+  --shurfat: url('../assets/img/shurfat-dark.svg');
 }
 
 *, *::before, *::after { box-sizing: border-box; }
@@ -42,69 +134,149 @@ html { font-size: 16px; }
 
 body {
   margin: 0;
-  background: var(--mist);
-  color: var(--ink);
-  font-family: var(--face-text);
-  font-size: var(--step-0);
-  line-height: 1.5;
+  background: var(--app-canvas);
+  color: var(--text-primary);
+  font-family: var(--face);
+  font-size: 15px;
+  font-style: normal;
+  line-height: 1.8;
+  letter-spacing: 0;
   -webkit-font-smoothing: antialiased;
 }
 
-.mark { display: inline-flex; align-items: center; gap: 0.5rem; font-family: var(--face-figure); font-weight: 600; letter-spacing: 0.01em; }
-.mark svg { width: 1.125rem; height: 1.125rem; flex: none; }
-.mark-disc { fill: var(--pine); }
-.mark-bar { fill: var(--mist); }
+h1, h2, h3 { line-height: 1.4; letter-spacing: 0; font-style: normal; }
+em, i, cite, blockquote { font-style: normal; }
+
+/* LTR islands: domains, URLs, file paths, timers, numbers and versions read left-to-right inside Arabic text. */
+.ltr-token {
+  direction: ltr;
+  unicode-bidi: isolate;
+  font-variant-numeric: tabular-nums;
+}
+
+.mark { display: inline-flex; align-items: center; gap: var(--s-2); font-weight: 700; }
+.mark svg { width: 20px; height: 20px; flex: none; }
+.mark-disc { fill: var(--brand-primary); }
+.mark-bar { fill: var(--surface-elevated); }
+.mark-latin { color: var(--text-tertiary); font-weight: 500; font-size: 13px; }
 
 .figure {
-  font-family: var(--face-figure);
-  font-weight: 300;
-  font-stretch: 75%;
-  font-variation-settings: "wdth" 75;
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
-  letter-spacing: -0.01em;
-  line-height: 0.9;
+  line-height: 1.1;
+  letter-spacing: 0;
 }
 
 button, input { font: inherit; color: inherit; }
 
 button {
   cursor: pointer;
-  border: 1px solid var(--ink);
-  background: var(--ink);
-  color: var(--mist);
-  padding: 0.45rem 0.9rem;
-  border-radius: 3px;
+  min-block-size: 36px;
+  border: 1px solid var(--brand-primary);
+  background: var(--brand-primary);
+  color: var(--on-brand-primary);
+  padding-block: 6px;
+  padding-inline: 16px;
+  border-radius: var(--radius-control);
   font-weight: 600;
+  line-height: 1.5;
 }
-button.quiet { background: transparent; color: var(--ink); border-color: var(--rule); }
-button:hover { filter: brightness(1.12); }
+button:hover { background: var(--brand-primary-hover); border-color: var(--brand-primary-hover); }
+button:active { background: var(--brand-primary-active); border-color: var(--brand-primary-active); }
+button.quiet { background: transparent; color: var(--text-primary); border-color: var(--border-interactive); }
+button.quiet:hover { background: var(--surface-subtle); }
 button:focus-visible, input:focus-visible, a:focus-visible { outline: none; box-shadow: var(--focus); }
 
 input[type="password"], input[type="text"] {
-  width: 100%;
-  border: 1px solid var(--rule);
-  background: var(--paper);
-  border-radius: 3px;
-  padding: 0.45rem 0.6rem;
+  inline-size: 100%;
+  min-block-size: 36px;
+  border: 1px solid var(--border-interactive);
+  background: var(--surface-elevated);
+  border-radius: var(--radius-control);
+  padding-block: 6px;
+  padding-inline: 12px;
 }
+/* The connection key is Latin: it is typed and shown left-to-right in both languages. */
+input.ltr-token { text-align: left; }
 
-/* Something the user needs to fix. A left rule in ember, not a card. */
+/* Something the user needs to fix: a start-edge rule in warning amber on a tinted surface. */
 .notice {
-  border-left: 3px solid var(--ember);
-  padding: 0.1rem 0 0.1rem 1rem;
+  border-inline-start: 3px solid var(--warning);
+  background: var(--warning-badge-surface);
+  border-radius: var(--radius-control);
+  padding-block: var(--s-3);
+  padding-inline: var(--s-4);
 }
-.notice h2 { margin: 0 0 0.25rem; font-size: var(--step-0); font-weight: 650; }
-.notice p { margin: 0 0 0.75rem; color: var(--slate); }
+.notice h2 { margin: 0 0 var(--s-1); font-size: 15px; font-weight: 600; color: var(--text-primary); }
+.notice p { margin: 0 0 var(--s-3); color: var(--text-secondary); }
 
-.pair-form { display: grid; gap: 0.5rem; }
-.pair-form .row { display: flex; gap: 0.5rem; }
-.pair-form .error { color: var(--ember); margin: 0; font-size: var(--step--1); }
-.pair-form code { font-size: var(--step--1); }
+.pair-form { display: grid; gap: var(--s-2); }
+.pair-form .row { display: flex; gap: var(--s-2); }
+.pair-form .error { color: var(--strict-lock-badge-text); margin: 0; font-size: 13px; }
+.pair-form code { font-family: var(--mono); font-size: 12px; }
+
+/* Status pill: tinted surface + dot + words, never colour alone. */
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-2);
+  padding-block: 2px;
+  padding-inline: 10px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.6;
+  background: var(--surface-subtle);
+  color: var(--text-secondary);
+}
+.pill::before { content: ""; inline-size: 8px; block-size: 8px; border-radius: 50%; background: var(--text-tertiary); flex: none; }
+.pill[data-mode="online"] { background: var(--success-badge-surface); color: var(--success-badge-text); }
+.pill[data-mode="online"]::before { background: var(--brand-primary); }
+.pill[data-mode="locked"] { background: var(--strict-lock-badge-surface); color: var(--strict-lock-badge-text); }
+.pill[data-mode="locked"]::before { background: var(--strict-lock); }
+.pill[data-mode="offline"], .pill[data-mode="unpaired"] { background: var(--warning-badge-surface); color: var(--warning-badge-text); }
+.pill[data-mode="offline"]::before, .pill[data-mode="unpaired"]::before { background: var(--warning); }
+
+/* Language toggle: each language is named in its own script. */
+.lang-toggle {
+  min-block-size: 28px;
+  padding-block: 0;
+  padding-inline: 10px;
+  font-size: 13px;
+  font-weight: 600;
+  background: transparent;
+  color: var(--text-secondary);
+  border-color: var(--border-decorative);
+}
+.lang-toggle:hover { background: var(--surface-subtle); border-color: var(--border-interactive); }
+.lang-toggle [aria-current="true"] { color: var(--brand-primary); }
+
+/* Najdi Shurfat stepped trim (emerald + gold), 3px, inset from rounded corners. */
+.shurfat {
+  block-size: 3px;
+  margin-inline: var(--s-5);
+  background-image: var(--shurfat);
+  background-repeat: repeat-x;
+  background-size: 12px 3px;
+  image-rendering: pixelated;
+}
+
+/* Najdi Furjat triangular lattice, 4% opacity, takes the text colour through a mask. */
+.furjat {
+  position: absolute;
+  pointer-events: none;
+  background-color: var(--text-primary);
+  opacity: 0.04;
+  -webkit-mask-image: url('../assets/img/furjat.svg');
+  mask-image: url('../assets/img/furjat.svg');
+  -webkit-mask-size: 24px 21px;
+  mask-size: 24px 21px;
+}
 
 [hidden] { display: none !important; }
 
 .visually-hidden {
-  position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+  position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
 }
 
 @media (prefers-reduced-motion: reduce) {

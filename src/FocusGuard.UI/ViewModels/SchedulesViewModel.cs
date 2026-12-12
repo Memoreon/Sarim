@@ -1,4 +1,4 @@
-using System.Collections.ObjectModel;
+﻿using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using FocusGuard.Core.Ipc;
@@ -18,11 +18,13 @@ public sealed partial class ScheduleItem(Schedule schedule, string listName) : O
     {
         get
         {
-            var hours = Schedule.Windows.Sum(w => w.Duration.TotalHours);
-            var text = $"Blocks {listName}, {hours:0.#} {(hours == 1 ? "hour" : "hours")} a week";
-            return Schedule.Enabled ? text : text + ", paused";
+            var text = L.F("Sched.Summary", listName, SchedulesViewModel.HoursText(Schedule.Windows.Sum(w => w.Duration.TotalHours)));
+            return Schedule.Enabled ? text : L.F("Sched.Paused", text);
         }
     }
+
+    /// <summary>Re-reads <see cref="Summary"/> after a language switch.</summary>
+    public void RefreshText() => OnPropertyChanged(nameof(Summary));
 
     [ObservableProperty] public partial bool IsLocked { get; set; }
 }
@@ -36,7 +38,23 @@ public sealed partial class SchedulesViewModel : ObservableObject
         _app = app;
         _app.Data.Changed += (_, _) => Rebuild();
         _app.Monitor.Updated += (_, _) => UpdateLockState();
+        LocalizationService.Instance.LanguageChanged += (_, _) =>
+        {
+            // Relabel in place: an unsaved schedule being edited keeps its name, list and painted hours.
+            foreach (var item in Schedules) item.RefreshText();
+            GridEdited();
+            OnPropertyChanged(nameof(EditorTitle));
+            UpdateLockState();
+        };
     }
+
+    /// <summary>"40 ساعة" / "40 hours"; fractional totals keep one decimal.</summary>
+    internal static string HoursText(double hours) =>
+        hours == Math.Floor(hours) ? L.Plural("Sched.HoursCount", (long)hours) : L.F("Sched.HoursFraction", hours);
+
+    /// <summary>The working week for the "add weekdays" shortcut: Sunday–Thursday in Arabic (Saudi), Monday–Friday in English.</summary>
+    private static (DayOfWeek From, DayOfWeek To) Workweek =>
+        L.IsArabic ? (DayOfWeek.Sunday, DayOfWeek.Thursday) : (DayOfWeek.Monday, DayOfWeek.Friday);
 
     public ObservableCollection<ScheduleItem> Schedules { get; } = [];
     public ObservableCollection<BlockList> BlockLists => _app.Data.BlockLists;
@@ -72,7 +90,7 @@ public sealed partial class SchedulesViewModel : ObservableObject
     [ObservableProperty] public partial bool IsConnected { get; private set; }
 
     public bool HasEditor => Selected is not null || IsEditingNew;
-    public string EditorTitle => IsEditingNew ? "New schedule" : Selected?.Name ?? "";
+    public string EditorTitle => IsEditingNew ? L.T("Sched.New") : Selected?.Name ?? "";
 
     partial void OnSelectedChanged(ScheduleItem? value)
     {
@@ -98,7 +116,7 @@ public sealed partial class SchedulesViewModel : ObservableObject
     public void GridEdited()
     {
         var hours = Grid.ToWindows().Sum(w => w.Duration.TotalHours);
-        WeeklyHoursText = hours == 0 ? "No time painted yet" : $"{hours:0.#} {(hours == 1 ? "hour" : "hours")} a week";
+        WeeklyHoursText = hours == 0 ? L.T("Sched.WeeklyNone") : L.F("Sched.Weekly", HoursText(hours));
         SaveCommand.NotifyCanExecuteChanged();
     }
 
@@ -123,7 +141,7 @@ public sealed partial class SchedulesViewModel : ObservableObject
         // New schedules only add blocking, so they're always allowed; existing ones follow their blocklist's lock.
         IsEditorEditable = IsConnected && (IsEditingNew || (Selected is not null && status.IsBlockListEditable(Selected.Schedule.BlockListId)));
         LockNotice = IsConnected && Selected is not null && !IsEditingNew && !IsEditorEditable
-            ? $"{_app.Data.BlockListName(Selected.Schedule.BlockListId)} is locked, so this schedule can't be changed or deleted until the lock ends."
+            ? L.F("Sched.LockNotice", _app.Data.BlockListName(Selected.Schedule.BlockListId))
             : "";
         NewScheduleCommand.NotifyCanExecuteChanged();
     }
@@ -133,11 +151,11 @@ public sealed partial class SchedulesViewModel : ObservableObject
     {
         Selected = null;
         IsEditingNew = true;
-        EditName = "Work hours";
+        EditName = L.T("Sched.DefaultName");
         EditBlockList = BlockLists.FirstOrDefault();
         EditEnabled = true;
         Grid = new WeekSlotGrid();
-        Grid.Fill(DayOfWeek.Monday, DayOfWeek.Friday, 18, 33, true); // 9:00–17:00 to start from
+        Grid.Fill(Workweek.From, Workweek.To, 18, 33, true); // 9:00–17:00 on working days to start from
         GridEdited();
         OnPropertyChanged(nameof(HasEditor));
         UpdateLockState();
@@ -158,7 +176,7 @@ public sealed partial class SchedulesViewModel : ObservableObject
         };
 
         Schedule? saved = null;
-        if (!await _app.Feedback.TryAsync(async () => saved = await _app.Client.SaveScheduleAsync(schedule), "Schedule saved"))
+        if (!await _app.Feedback.TryAsync(async () => saved = await _app.Client.SaveScheduleAsync(schedule), L.T("Sched.Saved")))
             return;
 
         IsEditingNew = false;
@@ -172,10 +190,10 @@ public sealed partial class SchedulesViewModel : ObservableObject
     private async Task DeleteAsync()
     {
         if (Selected is not { } item) return;
-        if (!await _app.Feedback.ConfirmAsync($"Delete {item.Name}?", "The blocklist itself stays. Only this weekly timetable is removed.", "Delete schedule"))
+        if (!await _app.Feedback.ConfirmAsync(L.F("Sched.DeleteTitle", item.Name), L.T("Sched.DeleteBody"), L.T("Sched.DeleteConfirm")))
             return;
 
-        if (await _app.Feedback.TryAsync(() => _app.Client.DeleteScheduleAsync(item.Id), $"Deleted {item.Name}"))
+        if (await _app.Feedback.TryAsync(() => _app.Client.DeleteScheduleAsync(item.Id), L.F("Sched.Deleted", item.Name)))
         {
             Selected = null;
             await _app.RefreshAllAsync();
@@ -202,7 +220,7 @@ public sealed partial class SchedulesViewModel : ObservableObject
     private void FillWorkdays()
     {
         var grid = Grid.Clone();
-        grid.Fill(DayOfWeek.Monday, DayOfWeek.Friday, 18, 33, true);
+        grid.Fill(Workweek.From, Workweek.To, 18, 33, true);
         Grid = grid;
         GridEdited();
     }

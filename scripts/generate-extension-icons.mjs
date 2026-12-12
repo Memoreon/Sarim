@@ -1,4 +1,4 @@
-// Renders the FocusGuard "no entry" mark to the PNG sizes the extension manifest needs.
+// Renders the Sarim (FocusGuard) "no entry" mark to the PNG sizes the extension manifest needs.
 // Usage: node scripts/generate-extension-icons.mjs   (no dependencies; 4x4 supersampled anti-aliasing)
 import { writeFileSync, mkdirSync } from 'node:fs';
 import { deflateSync } from 'node:zlib';
@@ -6,7 +6,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const outDir = join(dirname(fileURLToPath(import.meta.url)), '..', 'src', 'FocusGuard.Extension', 'icons');
-const PINE = [0x2b, 0x6b, 0x68];
+const EMERALD = [0x18, 0x83, 0x54]; // Sarim brand primary (#188354)
 const WHITE = [0xff, 0xff, 0xff];
 
 function shade(x, y) {
@@ -14,7 +14,7 @@ function shade(x, y) {
   const dx = x - 0.5, dy = y - 0.5;
   if (dx * dx + dy * dy > 0.5 * 0.5) return null;               // outside the disc
   if (Math.abs(dy) < 0.09 && Math.abs(dx) < 0.29) return WHITE;  // the bar
-  return PINE;
+  return EMERALD;
 }
 
 function render(size) {
