@@ -37,7 +37,7 @@
         <StackPanel Grid.Row="1" Margin="32,8,32,0">
             <TextBlock Style="{StaticResource SecondaryText}" Text="{Binding StepText}" />
             <!-- Progress is directional: it fills from the reading start (right in Arabic). -->
-            <ProgressBar Margin="0,8,0,0" Foreground="{DynamicResource BrandPrimaryBrush}" Maximum="4" Value="{Binding Step, Mode=OneWay, Converter={x:Static vm:StepProgressConverter.Instance}}" />
+            <ProgressBar Margin="0,8,0,0" Foreground="{DynamicResource BrandPrimaryBrush}" Maximum="{Binding StepTotal, Mode=OneTime}" Value="{Binding StepNumber, Mode=OneWay}" />
         </StackPanel>
 
         <ScrollViewer Grid.Row="2" Margin="0,16,0,0" VerticalScrollBarVisibility="Auto">

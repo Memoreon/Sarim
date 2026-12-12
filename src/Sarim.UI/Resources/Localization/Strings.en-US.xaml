@@ -1,4 +1,4 @@
-<!--
+﻿<!--
     English UI strings. Every key here must also exist in Strings.ar-SA.xaml (checked by the build audit).
     Composite formats use {0}, {1}…; count-aware keys use the suffixes .0/.1/.2/.Few/.Many/.Other (see L.Plural).
     LRE/PDF (&#x202A; … &#x202C;) keep technical tokens left-to-right inside a sentence.
@@ -235,6 +235,8 @@
     <sys:String x:Key="Locks.TypeCode">Type the unlock text…</sys:String>
     <sys:String x:Key="Locks.Remove">Remove</sys:String>
     <sys:String x:Key="Locks.Kinds">Kinds of lock</sys:String>
+    <sys:String x:Key="Locks.KindsHint">Pick one to start a lock of that kind.</sys:String>
+    <sys:String x:Key="Locks.KindStart">Start…</sys:String>
     <sys:String x:Key="Locks.KindTimer">Timer</sys:String>
     <sys:String x:Key="Locks.KindTimerBody">Ends at a set time. Restarting the PC or changing the clock doesn't shorten it.</sys:String>
     <sys:String x:Key="Locks.KindRandom">Random text</sys:String>
@@ -252,6 +254,7 @@
     <!-- Lock wizard -->
     <sys:String x:Key="Wiz.Title">New strict lock</sys:String>
     <sys:String x:Key="Wiz.Step">Step {0} of {1}</sys:String>
+    <sys:String x:Key="Wiz.StepWithKind">Step {0} of {1} · {2}</sys:String>
     <sys:String x:Key="Wiz.TargetQ">What do you want to lock?</sys:String>
     <sys:String x:Key="Wiz.TargetA11y">What to lock</sys:String>
     <sys:String x:Key="Wiz.AlreadyLocked">already locked</sys:String>

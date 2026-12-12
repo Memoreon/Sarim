@@ -61,29 +61,54 @@
             </ItemsControl>
 
             <TextBlock Style="{StaticResource SectionTitle}" Text="{DynamicResource Locks.Kinds}" />
+            <TextBlock Margin="0,-4,0,12" Style="{StaticResource SecondaryText}" Text="{DynamicResource Locks.KindsHint}" />
+            <!-- Each card opens the lock wizard with its kind preselected (the wizard then skips the kind step).
+                 The header button above stays the general entry point. -->
             <UniformGrid Columns="3">
-                <Border Margin="0,0,8,0" Style="{StaticResource SaudiCard}">
-                    <StackPanel>
-                        <ui:SymbolIcon HorizontalAlignment="Left" FontSize="22" FlowDirection="LeftToRight" Foreground="{DynamicResource BrandPrimaryBrush}" Symbol="Timer24" />
-                        <TextBlock Margin="0,8,0,4" Style="{StaticResource CardTitle}" Text="{DynamicResource Locks.KindTimer}" />
-                        <TextBlock Style="{StaticResource SecondaryText}" Text="{DynamicResource Locks.KindTimerBody}" />
-                    </StackPanel>
-                </Border>
-                <Border Margin="4,0,4,0" Style="{StaticResource SaudiCard}">
-                    <StackPanel>
-                        <ui:SymbolIcon HorizontalAlignment="Left" FontSize="22" FlowDirection="LeftToRight" Foreground="{DynamicResource BrandPrimaryBrush}" Symbol="Keyboard24" />
-                        <TextBlock Margin="0,8,0,4" Style="{StaticResource CardTitle}" Text="{DynamicResource Locks.KindRandom}" />
-                        <TextBlock Style="{StaticResource SecondaryText}" Text="{DynamicResource Locks.KindRandomBody}" />
-                    </StackPanel>
-                </Border>
-                <Border Margin="8,0,0,0" Style="{StaticResource SaudiCard}">
-                    <StackPanel>
-                        <!-- A clockwise arrow stands for clock time, which doesn't reverse in RTL: kept unmirrored. -->
-                        <ui:SymbolIcon HorizontalAlignment="Left" FontSize="22" FlowDirection="LeftToRight" Foreground="{DynamicResource BrandPrimaryBrush}" Symbol="ArrowClockwise24" />
-                        <TextBlock Margin="0,8,0,4" Style="{StaticResource CardTitle}" Text="{DynamicResource Locks.KindRestart}" />
-                        <TextBlock Style="{StaticResource SecondaryText}" Text="{DynamicResource Locks.KindRestartBody}" />
-                    </StackPanel>
-                </Border>
+                <UniformGrid.Resources>
+                    <!-- "Start…" + a chevron that points to the reading end (mirrored in Arabic). -->
+                    <DataTemplate x:Key="LockKindCue">
+                        <StackPanel Margin="0,12,0,0" Orientation="Horizontal">
+                            <TextBlock FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource BrandPrimaryBrush}" Text="{DynamicResource Locks.KindStart}" />
+                            <ui:SymbolIcon Margin="4,1,0,0" VerticalAlignment="Center" FontSize="14" Foreground="{DynamicResource BrandPrimaryBrush}" Symbol="ChevronRight16"
+                                           FlowDirection="{Binding FlowDirection, Source={x:Static services:LocalizationService.Instance}}" />
+                        </StackPanel>
+                    </DataTemplate>
+                </UniformGrid.Resources>
+                <Button Margin="0,0,8,0" Style="{StaticResource LauncherCard}" Command="{Binding NewLockCommand}" CommandParameter="{x:Static vm:WizardLockKind.Timer}"
+                        AutomationProperties.Name="{DynamicResource Locks.KindTimer}" AutomationProperties.HelpText="{DynamicResource Locks.KindTimerBody}">
+                    <DockPanel>
+                        <ContentPresenter DockPanel.Dock="Bottom" ContentTemplate="{StaticResource LockKindCue}" />
+                        <StackPanel>
+                            <ui:SymbolIcon HorizontalAlignment="Left" FontSize="22" FlowDirection="LeftToRight" Foreground="{DynamicResource BrandPrimaryBrush}" Symbol="Timer24" />
+                            <TextBlock Margin="0,8,0,4" Style="{StaticResource CardTitle}" Text="{DynamicResource Locks.KindTimer}" />
+                            <TextBlock Style="{StaticResource SecondaryText}" Text="{DynamicResource Locks.KindTimerBody}" />
+                        </StackPanel>
+                    </DockPanel>
+                </Button>
+                <Button Margin="4,0,4,0" Style="{StaticResource LauncherCard}" Command="{Binding NewLockCommand}" CommandParameter="{x:Static vm:WizardLockKind.RandomText}"
+                        AutomationProperties.Name="{DynamicResource Locks.KindRandom}" AutomationProperties.HelpText="{DynamicResource Locks.KindRandomBody}">
+                    <DockPanel>
+                        <ContentPresenter DockPanel.Dock="Bottom" ContentTemplate="{StaticResource LockKindCue}" />
+                        <StackPanel>
+                            <ui:SymbolIcon HorizontalAlignment="Left" FontSize="22" FlowDirection="LeftToRight" Foreground="{DynamicResource BrandPrimaryBrush}" Symbol="Keyboard24" />
+                            <TextBlock Margin="0,8,0,4" Style="{StaticResource CardTitle}" Text="{DynamicResource Locks.KindRandom}" />
+                            <TextBlock Style="{StaticResource SecondaryText}" Text="{DynamicResource Locks.KindRandomBody}" />
+                        </StackPanel>
+                    </DockPanel>
+                </Button>
+                <Button Margin="8,0,0,0" Style="{StaticResource LauncherCard}" Command="{Binding NewLockCommand}" CommandParameter="{x:Static vm:WizardLockKind.Restart}"
+                        AutomationProperties.Name="{DynamicResource Locks.KindRestart}" AutomationProperties.HelpText="{DynamicResource Locks.KindRestartBody}">
+                    <DockPanel>
+                        <ContentPresenter DockPanel.Dock="Bottom" ContentTemplate="{StaticResource LockKindCue}" />
+                        <StackPanel>
+                            <!-- A clockwise arrow stands for clock time, which doesn't reverse in RTL: kept unmirrored. -->
+                            <ui:SymbolIcon HorizontalAlignment="Left" FontSize="22" FlowDirection="LeftToRight" Foreground="{DynamicResource BrandPrimaryBrush}" Symbol="ArrowClockwise24" />
+                            <TextBlock Margin="0,8,0,4" Style="{StaticResource CardTitle}" Text="{DynamicResource Locks.KindRestart}" />
+                            <TextBlock Style="{StaticResource SecondaryText}" Text="{DynamicResource Locks.KindRestartBody}" />
+                        </StackPanel>
+                    </DockPanel>
+                </Button>
             </UniformGrid>
         </StackPanel>
     </ScrollViewer>

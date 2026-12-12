@@ -1,4 +1,4 @@
-<!--
+﻿<!--
     واجهة صَارِم بالعربية (الافتراضية). كل مفتاح هنا يقابله مفتاح في Strings.en-US.xaml.
     الصيغ المركّبة تستخدم {0}، {1}…؛ ومفاتيح العدد تستخدم اللواحق .0/.1/.2/.Few (3–10)/.Many (11+)/.Other (انظر L.Plural).
     الأسماء التي يكتبها المستخدم تُحاط بـ «» داخل الجمل. &#x202A; … &#x202C; تُبقي الرموز التقنية من اليسار لليمين.
@@ -256,6 +256,8 @@
     <sys:String x:Key="Locks.TypeCode">اكتب نص الفتح…</sys:String>
     <sys:String x:Key="Locks.Remove">إزالة</sys:String>
     <sys:String x:Key="Locks.Kinds">أنواع القفل</sys:String>
+    <sys:String x:Key="Locks.KindsHint">اختر نوعًا لبدء قفل منه.</sys:String>
+    <sys:String x:Key="Locks.KindStart">ابدأ…</sys:String>
     <sys:String x:Key="Locks.KindTimer">مؤقّت</sys:String>
     <sys:String x:Key="Locks.KindTimerBody">ينتهي في وقت محدد، ولا تختصره إعادة التشغيل أو تغيير الساعة.</sys:String>
     <sys:String x:Key="Locks.KindRandom">نص عشوائي</sys:String>
@@ -273,6 +275,7 @@
     <!-- معالج القفل -->
     <sys:String x:Key="Wiz.Title">قفل صارم جديد</sys:String>
     <sys:String x:Key="Wiz.Step">الخطوة {0} من {1}</sys:String>
+    <sys:String x:Key="Wiz.StepWithKind">الخطوة {0} من {1} · {2}</sys:String>
     <sys:String x:Key="Wiz.TargetQ">ما الذي تريد قفله؟</sys:String>
     <sys:String x:Key="Wiz.TargetA11y">ما سيُقفل</sys:String>
     <sys:String x:Key="Wiz.AlreadyLocked">مقفل مسبقًا</sys:String>

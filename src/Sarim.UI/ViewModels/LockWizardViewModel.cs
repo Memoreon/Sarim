@@ -1,5 +1,6 @@
 ﻿using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Sarim.Core.Desktop;
 using Sarim.Core.Ipc;
 using Sarim.Core.Models;
 using Sarim.UI.Services;
@@ -14,16 +15,23 @@ public sealed record LockTarget(LockTargetKind Kind, long? BlockListId, long? Sc
 
 public sealed record DurationPreset(string Label, int Minutes);
 
-/// <summary>Four steps: what to lock, how, for how long, then a review that must be acknowledged.</summary>
+/// <summary>
+/// Four steps: what to lock, how, for how long, then a review that must be acknowledged. Opened from a
+/// "Kinds of lock" card the kind is preselected and its step is skipped (<see cref="LockWizardFlow"/>).
+/// </summary>
 public sealed partial class LockWizardViewModel : ObservableObject
 {
     public const int RandomTextLength = 50;
-    public const int StepCount = 4;
     private readonly AppServices _app;
 
-    public LockWizardViewModel(AppServices app)
+    public LockWizardViewModel(AppServices app, WizardLockKind? preselectedKind = null)
     {
         _app = app;
+        if (preselectedKind is { } kind)
+        {
+            Kind = kind;
+            KindPreselected = true;
+        }
         var status = app.Monitor.Status;
 
         var targets = new List<LockTarget>();
@@ -57,7 +65,7 @@ public sealed partial class LockWizardViewModel : ObservableObject
     private static DurationPreset Preset(int minutes) => new(L.Words(TimeSpan.FromMinutes(minutes)), minutes);
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsTargetStep), nameof(IsKindStep), nameof(IsDetailsStep), nameof(IsReviewStep), nameof(StepText), nameof(NextText), nameof(Summary))]
+    [NotifyPropertyChangedFor(nameof(IsTargetStep), nameof(IsKindStep), nameof(IsDetailsStep), nameof(IsReviewStep), nameof(StepText), nameof(StepNumber), nameof(NextText), nameof(Summary))]
     [NotifyCanExecuteChangedFor(nameof(NextCommand), nameof(BackCommand))]
     public partial int Step { get; private set; }
 
@@ -97,11 +105,28 @@ public sealed partial class LockWizardViewModel : ObservableObject
     [ObservableProperty] public partial string Error { get; private set; } = "";
     [ObservableProperty] public partial bool IsBusy { get; private set; }
 
-    public bool IsTargetStep => Step == 0;
-    public bool IsKindStep => Step == 1;
-    public bool IsDetailsStep => Step == 2;
-    public bool IsReviewStep => Step == 3;
-    public string StepText => L.F("Wiz.Step", Step + 1, StepCount);
+    /// <summary>True when opened from a "Kinds of lock" card: the kind step is skipped.</summary>
+    public bool KindPreselected { get; }
+
+    public bool IsTargetStep => Step == LockWizardFlow.TargetStep;
+    public bool IsKindStep => Step == LockWizardFlow.KindStep;
+    public bool IsDetailsStep => Step == LockWizardFlow.DetailsStep;
+    public bool IsReviewStep => Step == LockWizardFlow.ReviewStep;
+
+    /// <summary>One-based visible step, also the progress bar value.</summary>
+    public int StepNumber => LockWizardFlow.DisplayNumber(Step, KindPreselected);
+    public int StepTotal => LockWizardFlow.VisibleStepCount(KindPreselected);
+
+    public string StepText => KindPreselected
+        ? L.F("Wiz.StepWithKind", StepNumber, StepTotal, L.T(KindTitleKey))
+        : L.F("Wiz.Step", StepNumber, StepTotal);
+
+    private string KindTitleKey => Kind switch
+    {
+        WizardLockKind.Timer => "Locks.KindTimer",
+        WizardLockKind.RandomText => "Locks.KindRandom",
+        _ => "Locks.KindRestart",
+    };
     public string NextText => L.T(IsReviewStep ? "Wiz.Start" : "Common.Next");
 
     public bool IsTimer { get => Kind == WizardLockKind.Timer; set { if (value) Kind = WizardLockKind.Timer; } }
@@ -150,10 +175,10 @@ public sealed partial class LockWizardViewModel : ObservableObject
 
     private bool CanNext() => !IsBusy && Step switch
     {
-        0 => SelectedTarget is not null,
-        1 => true,
-        2 => !ShowsDuration || (Duration >= TimeSpan.FromMinutes(1) && Duration <= TimeSpan.FromDays(365)),
-        3 => Acknowledged,
+        LockWizardFlow.TargetStep => SelectedTarget is not null,
+        LockWizardFlow.KindStep => true,
+        LockWizardFlow.DetailsStep => !ShowsDuration || (Duration >= TimeSpan.FromMinutes(1) && Duration <= TimeSpan.FromDays(365)),
+        LockWizardFlow.ReviewStep => Acknowledged,
         _ => false,
     };
 
@@ -161,22 +186,23 @@ public sealed partial class LockWizardViewModel : ObservableObject
     private async Task NextAsync()
     {
         Error = "";
-        if (Step < StepCount - 1)
+        if (!IsReviewStep)
         {
-            if (Step == 2) Acknowledged = false;
-            Step++;
+            var next = LockWizardFlow.Next(Step, KindPreselected);
+            if (next == LockWizardFlow.ReviewStep) Acknowledged = false;
+            Step = next;
             return;
         }
         await CreateAsync();
     }
 
-    private bool CanBack() => Step > 0 && !IsBusy;
+    private bool CanBack() => Step > LockWizardFlow.TargetStep && !IsBusy;
 
     [RelayCommand(CanExecute = nameof(CanBack))]
     private void Back()
     {
         Error = "";
-        Step--;
+        Step = LockWizardFlow.Previous(Step, KindPreselected);
     }
 
     [RelayCommand]

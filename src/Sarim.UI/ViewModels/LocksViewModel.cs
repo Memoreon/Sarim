@@ -27,10 +27,14 @@ public sealed partial class LocksViewModel : ObservableObject
     [NotifyCanExecuteChangedFor(nameof(NewLockCommand), nameof(UnlockWithTextCommand), nameof(RemoveLockCommand))]
     public partial bool IsConnected { get; private set; }
 
+    /// <summary>
+    /// Opens the lock wizard. The header button passes no kind (all four steps); a "Kinds of lock" card passes its
+    /// kind, which is preselected so the wizard skips straight from "what to lock" to the details.
+    /// </summary>
     [RelayCommand(CanExecute = nameof(IsConnected))]
-    private async Task NewLockAsync()
+    private async Task NewLockAsync(WizardLockKind? kind)
     {
-        var wizard = new LockWizardWindow(new LockWizardViewModel(_app)) { Owner = _app.Feedback.Owner };
+        var wizard = new LockWizardWindow(new LockWizardViewModel(_app, kind)) { Owner = _app.Feedback.Owner };
         if (wizard.ShowDialog() == true)
         {
             await _app.RefreshAllAsync();
