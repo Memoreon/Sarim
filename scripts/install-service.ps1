@@ -137,6 +137,42 @@ function Register-SarimService([string]$Name, [string]$Exe, [string]$Display, [s
     Invoke-Native 'sc.exe' @('failureflag', $Name, '1')
 }
 
+<#
+    WScript.Shell converts the .lnk path and text fields through the ANSI code page (e.g. 1252 on English
+    Windows), so an Arabic name becomes "??????.lnk" and Save() throws. Create the file under an ASCII name, rename
+    it with .NET (Unicode-safe), then set target, folder, icon and description through Shell.Application's
+    ShellLinkObject, which uses the Unicode IShellLinkW API.
+#>
+function New-UnicodeShortcut([string]$Folder, [string]$FileName, [string]$Target, [string]$WorkingDirectory, [string]$Description) {
+    $final = Join-Path $Folder $FileName
+    $temp  = Join-Path $Folder ("sarim-shortcut-" + [Guid]::NewGuid().ToString('N') + '.lnk')
+    $wsh = New-Object -ComObject WScript.Shell
+    try {
+        $seed = $wsh.CreateShortcut($temp)
+        $seed.TargetPath = Join-Path $env:SystemRoot 'explorer.exe'   # placeholder; replaced below
+        $seed.Save()
+    } finally { [void][Runtime.InteropServices.Marshal]::ReleaseComObject($wsh) }
+
+    try {
+        if (Test-Path -LiteralPath $final) { Remove-Item -LiteralPath $final -Force }
+        [IO.File]::Move($temp, $final)
+
+        $shellApp = New-Object -ComObject Shell.Application
+        try {
+            $link = $shellApp.NameSpace($Folder).ParseName($FileName).GetLink
+            $link.Path = $Target
+            $link.WorkingDirectory = $WorkingDirectory
+            $link.Description = $Description
+            $link.SetIconLocation($Target, 0)
+            $link.Save()
+        } finally { [void][Runtime.InteropServices.Marshal]::ReleaseComObject($shellApp) }
+    } finally {
+        if (Test-Path -LiteralPath $temp) { Remove-Item -LiteralPath $temp -Force -ErrorAction SilentlyContinue }
+    }
+
+    if (-not (Test-Path -LiteralPath $final)) { throw "Shortcut '$final' was not created." }
+}
+
 function Set-ProtectedAcl([string]$Path, [string[]]$Grants) {
     # /inheritance:r drops inherited ACEs (C:\ProgramData lets every user create files); /grant:r replaces.
     $icaclsArgs = @($Path, '/inheritance:r', '/grant:r') + $Grants + @('/Q')
@@ -285,14 +321,8 @@ try {
 
     # ------------------------------------------------------------ 6. Start Menu shortcut
     Write-Step 'Creating the Start Menu shortcut'
-    $shell = New-Object -ComObject WScript.Shell
-    $lnk = $shell.CreateShortcut((Join-Path $StartMenu $ShortcutName))
-    $lnk.TargetPath = Join-Path $InstallDir 'FocusGuard.UI.exe'
-    $lnk.WorkingDirectory = $InstallDir
-    $lnk.IconLocation = "$(Join-Path $InstallDir 'FocusGuard.UI.exe'),0"
-    $lnk.Description = 'صَارِم (Sarim)'
-    $lnk.Save()
-    [void][Runtime.InteropServices.Marshal]::ReleaseComObject($shell)
+    New-UnicodeShortcut -Folder $StartMenu -FileName $ShortcutName -Target (Join-Path $InstallDir 'FocusGuard.UI.exe') `
+        -WorkingDirectory $InstallDir -Description 'صَارِم (Sarim)'
 
     # ------------------------------------------------------------ 7. start
     if ($NoStart) {
