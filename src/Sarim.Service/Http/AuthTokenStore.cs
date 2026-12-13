@@ -1,5 +1,6 @@
 using Sarim.Core.Http;
 using Sarim.Core.IO;
+using Sarim.Service.Infrastructure;
 
 namespace Sarim.Service.Http;
 
@@ -16,14 +17,22 @@ public sealed class AuthTokenStore
     private static readonly long RefreshIntervalMs = 2_000;
 
     private readonly Func<long> _uptimeMs;
+    private readonly Func<bool> _shouldHarden;
     private readonly object _gate = new();
     private string _token;
     private (DateTime WriteUtc, long Length)? _seenStamp;
     private long _lastRefreshMs;
 
-    public AuthTokenStore(string path, Func<long>? uptimeMs = null, int readAttempts = 5, TimeSpan? retryDelay = null)
+    /// <param name="shouldHarden">
+    /// Whether each rewrite re-grants BUILTIN\Users read on the file (defaults to running as LocalSystem, see
+    /// <see cref="DataDirectorySecurity.ShouldHarden"/>). An atomic rewrite creates a new file that only inherits the
+    /// data folder's rules, which give Users nothing, so without this the UI could no longer read the token.
+    /// </param>
+    public AuthTokenStore(string path, Func<long>? uptimeMs = null, int readAttempts = 5, TimeSpan? retryDelay = null,
+        Func<bool>? shouldHarden = null)
     {
         Path = path;
+        _shouldHarden = shouldHarden ?? DataDirectorySecurity.ShouldHarden;
         _uptimeMs = uptimeMs ?? (() => Environment.TickCount64);
         _lastRefreshMs = _uptimeMs();
         _token = LoadOrCreate(readAttempts, retryDelay ?? TimeSpan.FromMilliseconds(200));
@@ -125,6 +134,8 @@ public sealed class AuthTokenStore
         try
         {
             SafeFile.WriteAllTextAtomic(Path, token);
+            if (_shouldHarden())
+                DataDirectorySecurity.GrantUsersRead(Path); // Allow-only; never a Deny entry
             _seenStamp = Stamp();
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)

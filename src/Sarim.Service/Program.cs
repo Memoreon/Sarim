@@ -41,9 +41,14 @@ void HardenDataDirectory()
     {
         DataDirectorySecurity.Harden(dataDirectory, [tokenPath], app.Logger);
     }
-    catch (Exception ex) // never fatal: the installer applies the same ACLs
+    catch (Exception ex)
     {
         app.Logger.LogCritical(ex, "Could not secure {Path}; run scripts/install-service.ps1 to repair its permissions.", dataDirectory);
+#if !DEBUG
+        // Fail closed: running as LocalSystem on a folder a standard user may still control (planted links, writable
+        // database, DEV_BYPASS.flag) is worse than not starting. DEBUG builds keep going so development isn't blocked.
+        throw new InvalidOperationException($"Refusing to start: {dataDirectory} could not be secured.", ex);
+#endif
     }
 }
 

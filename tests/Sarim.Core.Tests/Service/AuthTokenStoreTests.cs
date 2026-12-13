@@ -1,3 +1,5 @@
+using System.Security.AccessControl;
+using System.Security.Principal;
 using Sarim.Core.Http;
 using Sarim.Core.Tests.TestDoubles;
 using Sarim.Service.Http;
@@ -97,6 +99,41 @@ public sealed class AuthTokenStoreTests : IDisposable
 
         Assert.Equal(original, store.Token);
         Assert.Equal(original, File.ReadAllText(TokenPath));
+    }
+
+    [Fact]
+    public void Rewritten_token_keeps_users_read_when_hardening()
+    {
+        var store = new AuthTokenStore(TokenPath, () => _clock.UptimeMs, readAttempts: 2, retryDelay: TimeSpan.Zero, shouldHarden: () => true);
+        AssertUsersCanReadOnly();
+
+        File.Delete(TokenPath);
+        _clock.Advance(TimeSpan.FromSeconds(10));
+        _ = store.Token; // recreated by an atomic rewrite, which inherits the folder's ACL only
+
+        AssertUsersCanReadOnly();
+    }
+
+    [Fact]
+    public void Token_acl_is_left_alone_when_not_hardening()
+    {
+        _ = new AuthTokenStore(TokenPath, shouldHarden: () => false);
+
+        var rules = new FileInfo(TokenPath).GetAccessControl()
+            .GetAccessRules(includeExplicit: true, includeInherited: false, typeof(SecurityIdentifier));
+        Assert.Empty(rules);
+    }
+
+    private void AssertUsersCanReadOnly()
+    {
+        var users = new SecurityIdentifier(WellKnownSidType.BuiltinUsersSid, null);
+        var rules = new FileInfo(TokenPath).GetAccessControl()
+            .GetAccessRules(includeExplicit: true, includeInherited: true, typeof(SecurityIdentifier))
+            .Cast<FileSystemAccessRule>().ToList();
+        Assert.DoesNotContain(rules, r => r.AccessControlType == AccessControlType.Deny);
+        var explicitUsers = Assert.Single(rules, r => r.IdentityReference.Equals(users) && !r.IsInherited);
+        Assert.Equal(AccessControlType.Allow, explicitUsers.AccessControlType);
+        Assert.Equal(FileSystemRights.Read | FileSystemRights.Synchronize, explicitUsers.FileSystemRights | FileSystemRights.Synchronize);
     }
 
     [Fact]
