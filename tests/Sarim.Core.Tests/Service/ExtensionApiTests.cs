@@ -68,6 +68,18 @@ public sealed class ExtensionApiTests : IAsyncLifetime
         return request;
     }
 
+    private const string ExtensionOrigin = $"chrome-extension://{SarimConstants.ExtensionId}";
+
+    /// <summary>An authed heartbeat POST carrying the extension's Origin, as the real service worker sends it.</summary>
+    private HttpRequestMessage Heartbeat(HeartbeatRequest body, string? origin = ExtensionOrigin)
+    {
+        var request = Authed(HttpMethod.Post, ExtensionApiRoutes.Heartbeat);
+        if (origin is not null)
+            request.Headers.TryAddWithoutValidation("Origin", origin);
+        request.Content = JsonContent.Create(body, options: IpcJson.Options);
+        return request;
+    }
+
     [Fact]
     public async Task Missing_token_is_unauthorized()
     {
@@ -117,8 +129,7 @@ public sealed class ExtensionApiTests : IAsyncLifetime
     [Fact]
     public async Task Heartbeat_is_recorded()
     {
-        var request = Authed(HttpMethod.Post, ExtensionApiRoutes.Heartbeat);
-        request.Content = JsonContent.Create(new HeartbeatRequest("chrome", "1.0.0", IncognitoAllowed: true), options: IpcJson.Options);
+        var request = Heartbeat(new HeartbeatRequest("chrome", "1.0.0", IncognitoAllowed: true, InstanceId: Guid.NewGuid().ToString()));
 
         var response = await _http.SendAsync(request);
 
@@ -131,8 +142,7 @@ public sealed class ExtensionApiTests : IAsyncLifetime
     {
         // Without incognito access the extension cannot see Incognito windows, so its heartbeat
         // does not prove the browser is covered; the watchdog must still treat it as missing.
-        var request = Authed(HttpMethod.Post, ExtensionApiRoutes.Heartbeat);
-        request.Content = JsonContent.Create(new HeartbeatRequest("chrome", "1.0.0", IncognitoAllowed: false), options: IpcJson.Options);
+        var request = Heartbeat(new HeartbeatRequest("chrome", "1.0.0", IncognitoAllowed: false));
 
         var response = await _http.SendAsync(request);
 
@@ -155,8 +165,7 @@ public sealed class ExtensionApiTests : IAsyncLifetime
     [Fact]
     public async Task Heartbeat_with_invalid_browser_name_is_rejected()
     {
-        var request = Authed(HttpMethod.Post, ExtensionApiRoutes.Heartbeat);
-        request.Content = JsonContent.Create(new HeartbeatRequest("chrome\r\nx", "1.0.0", false), options: IpcJson.Options);
+        var request = Heartbeat(new HeartbeatRequest("chrome\r\nx", "1.0.0", false));
 
         Assert.Equal(HttpStatusCode.BadRequest, (await _http.SendAsync(request)).StatusCode);
     }
@@ -191,16 +200,86 @@ public sealed class ExtensionApiTests : IAsyncLifetime
     [Fact]
     public async Task Heartbeat_with_oversized_instance_id_is_rejected()
     {
-        var request = Authed(HttpMethod.Post, ExtensionApiRoutes.Heartbeat);
-        request.Content = JsonContent.Create(new HeartbeatRequest("chrome", "1.0.0", true, new string('i', 200)), options: IpcJson.Options);
+        var request = Heartbeat(new HeartbeatRequest("chrome", "1.0.0", true, new string('i', 200)));
 
         Assert.Equal(HttpStatusCode.BadRequest, (await _http.SendAsync(request)).StatusCode);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("https://evil.example")]
+    [InlineData("chrome-extension://abcdefghijklmnopabcdefghijklmnop")]
+    public async Task Heartbeat_without_the_extension_origin_is_forbidden(string? origin)
+    {
+        // SEC-004: a heartbeat keeps a browser alive past the watchdog, so only the extension may send one.
+        var response = await _http.SendAsync(Heartbeat(new HeartbeatRequest("chrome", "1.0.0", true), origin));
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+        Assert.False(_tracker.IsAlive("chrome"));
+    }
+
+    [Theory]
+    [InlineData("firefox")]
+    [InlineData("opera")]
+    [InlineData("aaaaaaaaaaaaaaaaaaaa")]
+    [InlineData("chrome.exe")]
+    public async Task Heartbeat_for_an_unwatched_browser_is_rejected(string browser)
+    {
+        // SEC-011: only names the watchdog knows may enter the tracker, so it cannot grow without bound.
+        var response = await _http.SendAsync(Heartbeat(new HeartbeatRequest(browser, "1.0.0", true)));
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.False(_tracker.IsAlive(browser));
+    }
+
+    [Theory]
+    [InlineData("edge")]
+    [InlineData("brave")]
+    [InlineData(" Chrome ")]
+    public async Task Heartbeat_for_each_watched_browser_is_accepted(string browser)
+    {
+        var response = await _http.SendAsync(Heartbeat(new HeartbeatRequest(browser, "1.2.3", true)));
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.True(_tracker.IsAlive(browser.Trim().ToLowerInvariant()));
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("../../etc/passwd")]
+    [InlineData("1.0\n")]
+    [InlineData("1.0\u202E")]
+    [InlineData("1.0-beta")]
+    [InlineData("123456789012345678901234567890123")]
+    public async Task Heartbeat_with_malformed_extension_version_is_rejected(string? version)
+    {
+        // SEC-016: the version is logged and shown, so it must be plain dotted digits.
+        var response = await _http.SendAsync(Heartbeat(new HeartbeatRequest("chrome", version!, true)));
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.False(_tracker.IsAlive("chrome"));
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("abc def")]
+    [InlineData("../x")]
+    [InlineData("id\u202E")]
+    [InlineData("id\r\n")]
+    public async Task Heartbeat_with_malformed_instance_id_is_rejected(string instanceId)
+    {
+        var response = await _http.SendAsync(Heartbeat(new HeartbeatRequest("chrome", "1.0.0", true, instanceId)));
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
 
     [Fact]
     public async Task Oversized_request_body_is_refused()
     {
         var request = Authed(HttpMethod.Post, ExtensionApiRoutes.Heartbeat);
+        request.Headers.TryAddWithoutValidation("Origin", ExtensionOrigin);
         request.Content = new StringContent("{\"browser\":\"" + new string('a', 40_000) + "\"}", System.Text.Encoding.UTF8, "application/json");
 
         var response = await _http.SendAsync(request);
