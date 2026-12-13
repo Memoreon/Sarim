@@ -6,6 +6,7 @@
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
     xmlns:behaviors="clr-namespace:Sarim.UI.Behaviors"
+    xmlns:controls="clr-namespace:Sarim.UI.Controls"
     xmlns:services="clr-namespace:Sarim.UI.Services"
     xmlns:vm="clr-namespace:Sarim.UI.ViewModels"
     d:DataContext="{d:DesignInstance Type=vm:UnlockViewModel}"
@@ -30,20 +31,23 @@
             <TextBlock Style="{StaticResource EditorTitle}" FontSize="20" Text="{Binding LockTitle}" />
             <TextBlock Style="{StaticResource PageLead}" Text="{DynamicResource Unlock.Lead}" />
 
-            <!-- Shown as plain text, not a text box, so it can't be selected or copied. The code is a Latin LTR island. -->
+            <!-- Shown as plain text, not a text box, so it can't be selected or copied. The code is a Latin LTR island.
+                 Its accessible name is a fixed label, never the code itself, so UI Automation can't read the secret. -->
             <Border Margin="0,20,0,0" Padding="18,16" CornerRadius="{StaticResource ControlCornerRadius}"
                     Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
                     BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="1">
                 <TextBlock x:Name="ChallengeText" FontFamily="{StaticResource TranscribeFont}" FontSize="19"
                            FlowDirection="LeftToRight" TextAlignment="Left" NumberSubstitution.Substitution="European"
                            Text="{Binding Challenge}" TextWrapping="Wrap" Focusable="False"
-                           AutomationProperties.Name="{Binding Challenge}" AutomationProperties.HelpText="{DynamicResource Unlock.CodeA11y}" />
+                           AutomationProperties.Name="{DynamicResource Unlock.CodeA11y}" />
             </Border>
 
-            <TextBox x:Name="Entry" Margin="0,16,0,0" Padding="12,10"
+            <!-- No UIA Value pattern, no IME, no multi-character insertions: the text has to be typed key by key. -->
+            <controls:TranscriptionTextBox x:Name="Entry" Margin="0,16,0,0" Padding="12,10"
                      FontFamily="{StaticResource TranscribeFont}" FontSize="19"
                      FlowDirection="LeftToRight" TextAlignment="Left" NumberSubstitution.Substitution="European"
                      behaviors:NoClipboard.IsEnabled="True"
+                     InputMethod.IsInputMethodEnabled="False"
                      AutomationProperties.Name="{DynamicResource Unlock.EntryA11y}"
                      IsUndoEnabled="False"
                      MaxLength="80"
@@ -52,7 +56,7 @@
                 <TextBox.InputBindings>
                     <KeyBinding Key="Enter" Command="{Binding SubmitCommand}" />
                 </TextBox.InputBindings>
-            </TextBox>
+            </controls:TranscriptionTextBox>
 
             <TextBlock Margin="0,8,0,0" FontSize="14" LineHeight="24" Typography.NumeralAlignment="Tabular" Text="{Binding ProgressText}">
                 <TextBlock.Style>

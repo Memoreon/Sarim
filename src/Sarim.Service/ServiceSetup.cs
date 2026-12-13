@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Hosting.WindowsServices;
 using Sarim.Core;
 using Sarim.Core.Data;
 using Sarim.Core.Enforcement;
@@ -79,6 +80,8 @@ public static class ServiceSetup
         services.AddSingleton(sp => new HeartbeatTracker(sp.GetRequiredService<ISystemClock>()));
         services.AddSingleton(_ => new AuthTokenStore(Path.Combine(dataDirectory, "auth.token")));
         services.AddSingleton<UnlockChallengeStore>();
+        services.AddSingleton<IInteractiveSessionValidator>(sp => new ConsoleSessionValidator(
+            WindowsServiceHelpers.IsWindowsService() && sp.GetRequiredService<ISystemEnvironmentGuard>().IsStrictEnforcementAllowed()));
         services.AddSingleton(new ServiceDataLocation(dataDirectory));
         services.AddSingleton<CommandDispatcher>();
 

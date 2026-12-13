@@ -9,11 +9,12 @@ namespace Sarim.Core.Tests.Service;
 public sealed class PipeServerTests : IAsyncLifetime
 {
     private readonly string _pipeName = "Sarim_Test_" + Guid.NewGuid().ToString("N");
+    private readonly EchoHandler _handler = new();
     private PipeServer _server = null!;
 
     public async Task InitializeAsync()
     {
-        _server = new PipeServer(_pipeName, new EchoHandler(), NullLogger<PipeServer>.Instance);
+        _server = new PipeServer(_pipeName, _handler, NullLogger<PipeServer>.Instance);
         await _server.StartAsync(CancellationToken.None);
     }
 
@@ -35,6 +36,15 @@ public sealed class PipeServerTests : IAsyncLifetime
         Assert.True(response.Success);
         Assert.Equal(request.RequestId, response.RequestId);
         Assert.Equal(IpcCommands.GetStatus, response.GetPayload<string>());
+    }
+
+    [Fact]
+    public async Task Handler_receives_the_client_process_id_from_the_pipe()
+    {
+        var response = await Client().SendAsync(new IpcRequest(IpcCommands.GetStatus), CancellationToken.None);
+
+        Assert.True(response.Success);
+        Assert.Equal(Environment.ProcessId, _handler.LastCaller?.ProcessId);
     }
 
     [Fact]
@@ -183,7 +193,12 @@ public sealed class PipeServerTests : IAsyncLifetime
 
     private sealed class EchoHandler : IIpcRequestHandler
     {
-        public Task<IpcResponse> HandleAsync(IpcRequest request, CancellationToken cancellationToken) =>
-            Task.FromResult(IpcResponse.Ok(request.RequestId, request.Command));
+        public IpcCaller? LastCaller { get; private set; }
+
+        public Task<IpcResponse> HandleAsync(IpcRequest request, IpcCaller caller, CancellationToken cancellationToken)
+        {
+            LastCaller = caller;
+            return Task.FromResult(IpcResponse.Ok(request.RequestId, request.Command));
+        }
     }
 }

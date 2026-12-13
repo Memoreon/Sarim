@@ -34,3 +34,15 @@ public sealed class FakeRegistryStore : IRegistryStore
             HashCode.Combine(obj.Key.ToUpperInvariant(), obj.Name.ToUpperInvariant());
     }
 }
+
+public sealed class FakeSessionValidator : Sarim.Service.Ipc.IInteractiveSessionValidator
+{
+    public bool Allowed { get; set; } = true;
+    public Sarim.Service.Ipc.IpcCaller? LastCaller { get; private set; }
+
+    public bool IsInteractiveConsoleCaller(Sarim.Service.Ipc.IpcCaller caller)
+    {
+        LastCaller = caller;
+        return Allowed;
+    }
+}

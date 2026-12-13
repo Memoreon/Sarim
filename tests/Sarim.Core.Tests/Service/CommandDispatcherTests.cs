@@ -14,6 +14,8 @@ public class CommandDispatcherTests : DatabaseTestBase
 {
     private readonly FakeClock _clock = new();
     private readonly FakeGuard _guard = new();
+    private readonly FakeSessionValidator _sessions = new();
+    private UnlockChallengeStore _challenges = null!;
     private const string DataDirectory = @"C:\Sarim\dev-data";
     private CommandDispatcher _dispatcher = null!;
     private HeartbeatTracker _heartbeats = null!;
@@ -28,15 +30,21 @@ public class CommandDispatcherTests : DatabaseTestBase
         var engine = new EnforcementEngine(lists, schedules, locks, logs, _clock, TimeZoneInfo.Utc,
             NullLogger<EnforcementEngine>.Instance);
         _heartbeats = new HeartbeatTracker(_clock);
+        _challenges = new UnlockChallengeStore(_clock);
         _dispatcher = new CommandDispatcher(lists, schedules, locks, logs, new SettingsRepository(Db), engine, _clock, _guard,
-            new UnlockChallengeStore(_clock), _heartbeats, TimeZoneInfo.Utc, NullLogger<CommandDispatcher>.Instance,
+            _challenges, _sessions, _heartbeats, TimeZoneInfo.Utc, NullLogger<CommandDispatcher>.Instance,
             new ServiceDataLocation(DataDirectory));
     }
 
-    private Task<IpcResponse> Send(string command) => _dispatcher.HandleAsync(new IpcRequest(command), CancellationToken.None);
+    private Task<IpcResponse> Send(string command) => _dispatcher.HandleAsync(new IpcRequest(command), Caller, CancellationToken.None);
 
     private Task<IpcResponse> Send<T>(string command, T payload) =>
-        _dispatcher.HandleAsync(IpcRequest.Create(command, payload), CancellationToken.None);
+        _dispatcher.HandleAsync(IpcRequest.Create(command, payload), Caller, CancellationToken.None);
+
+    private static readonly IpcCaller Caller = new(4242);
+
+    /// <summary>Lets enough monotonic time pass for a person to type a challenge of <paramref name="length"/> characters.</summary>
+    private void TypeFor(int length) => _clock.Advance(UnlockChallengeStore.MinimumTypingTime(length) + TimeSpan.FromMilliseconds(1));
 
     private async Task<TResult> Ok<TResult>(string command, object payload)
     {
@@ -168,6 +176,7 @@ public class CommandDispatcherTests : DatabaseTestBase
             new CreateLockRequest(LockType.RandomText, list.Id, RandomTextLength: 40));
 
         var challenge = await Ok<UnlockChallenge>(IpcCommands.RequestUnlockChallenge, new IdRequest(lck.Id));
+        TypeFor(challenge.Text.Length);
         var unlock = await Send(IpcCommands.SubmitUnlockChallenge, new SubmitUnlockRequest(lck.Id, challenge.Text));
 
         Assert.True(unlock.Success, unlock.Error);
@@ -183,12 +192,77 @@ public class CommandDispatcherTests : DatabaseTestBase
             new CreateLockRequest(LockType.RandomText, list.Id, RandomTextLength: 40));
         var challenge = await Ok<UnlockChallenge>(IpcCommands.RequestUnlockChallenge, new IdRequest(lck.Id));
 
+        TypeFor(challenge.Text.Length);
         var wrong = await Send(IpcCommands.SubmitUnlockChallenge, new SubmitUnlockRequest(lck.Id, "wrong"));
         var reuse = await Send(IpcCommands.SubmitUnlockChallenge, new SubmitUnlockRequest(lck.Id, challenge.Text));
 
         Assert.False(wrong.Success);
         Assert.False(reuse.Success);
         Assert.Equal(IpcErrorCodes.LockActive, (await Send(IpcCommands.DeleteBlockList, new IdRequest(list.Id))).ErrorCode);
+    }
+
+    [Fact]
+    public async Task Instant_scripted_unlock_is_rejected_and_starts_a_cool_down()
+    {
+        var list = await NewListWithRule();
+        var lck = await Ok<LockSummary>(IpcCommands.CreateLock,
+            new CreateLockRequest(LockType.RandomText, list.Id, RandomTextLength: 40));
+
+        var challenge = await Ok<UnlockChallenge>(IpcCommands.RequestUnlockChallenge, new IdRequest(lck.Id));
+        _clock.Advance(TimeSpan.FromMilliseconds(50)); // a script, not a person typing 40 characters
+        var scripted = await Send(IpcCommands.SubmitUnlockChallenge, new SubmitUnlockRequest(lck.Id, challenge.Text));
+        var tooSoon = await Send(IpcCommands.RequestUnlockChallenge, new IdRequest(lck.Id));
+
+        Assert.False(scripted.Success);
+        Assert.Contains("Too many unlock attempts", scripted.Error);
+        Assert.False(tooSoon.Success);
+        Assert.Equal(IpcErrorCodes.LockActive, (await Send(IpcCommands.DeleteBlockList, new IdRequest(list.Id))).ErrorCode);
+
+        _clock.Advance(UnlockChallengeStore.BackoffFor(1));
+        Assert.True((await Send(IpcCommands.RequestUnlockChallenge, new IdRequest(lck.Id))).Success);
+    }
+
+    [Fact]
+    public async Task Failed_unlocks_back_off_exponentially_and_success_clears_the_history()
+    {
+        var list = await NewListWithRule();
+        var lck = await Ok<LockSummary>(IpcCommands.CreateLock,
+            new CreateLockRequest(LockType.RandomText, list.Id, RandomTextLength: 40));
+
+        for (var failures = 1; failures <= 3; failures++)
+        {
+            var challenge = await Ok<UnlockChallenge>(IpcCommands.RequestUnlockChallenge, new IdRequest(lck.Id));
+            TypeFor(challenge.Text.Length);
+            Assert.False((await Send(IpcCommands.SubmitUnlockChallenge, new SubmitUnlockRequest(lck.Id, "wrong"))).Success);
+            Assert.Equal(UnlockChallengeStore.BackoffFor(failures), _challenges.RemainingBackoff(lck.Id));
+
+            _clock.Advance(UnlockChallengeStore.BackoffFor(failures) - TimeSpan.FromMilliseconds(1));
+            Assert.False((await Send(IpcCommands.RequestUnlockChallenge, new IdRequest(lck.Id))).Success);
+            _clock.Advance(TimeSpan.FromMilliseconds(1));
+        }
+
+        var final = await Ok<UnlockChallenge>(IpcCommands.RequestUnlockChallenge, new IdRequest(lck.Id));
+        TypeFor(final.Text.Length);
+        Assert.True((await Send(IpcCommands.SubmitUnlockChallenge, new SubmitUnlockRequest(lck.Id, final.Text))).Success);
+        Assert.Equal(TimeSpan.Zero, _challenges.RemainingBackoff(lck.Id));
+    }
+
+    [Theory]
+    [InlineData(LockType.Timer)]
+    [InlineData(LockType.WorkstationLock)]
+    [InlineData(LockType.Restart)]
+    [InlineData(LockType.RandomText)]
+    public async Task Locks_cannot_be_created_from_outside_the_interactive_console_session(LockType type)
+    {
+        var list = await NewListWithRule();
+        _sessions.Allowed = false;
+
+        var response = await Send(IpcCommands.CreateLock, new CreateLockRequest(type, list.Id, DurationSeconds: 600));
+        var status = (await Send(IpcCommands.GetStatus)).GetPayload<ServiceStatus>()!;
+
+        Assert.Equal(IpcErrorCodes.Unauthorized, response.ErrorCode);
+        Assert.Equal(Caller, _sessions.LastCaller);
+        Assert.Empty(status.Locks);
     }
 
     [Fact]
@@ -341,7 +415,7 @@ public class CommandDispatcherTests : DatabaseTestBase
 
         foreach (var (command, payload) in attempts)
         {
-            var response = await _dispatcher.HandleAsync(IpcRequest.Create(command, payload), CancellationToken.None);
+            var response = await _dispatcher.HandleAsync(IpcRequest.Create(command, payload), Caller, CancellationToken.None);
             Assert.False(response.Success, $"{command} should have been refused");
             Assert.Equal(IpcErrorCodes.LockActive, response.ErrorCode);
         }

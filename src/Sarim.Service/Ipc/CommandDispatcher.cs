@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Reflection;
 using System.Text.Json;
 using Sarim.Core.Data;
@@ -16,24 +17,27 @@ public sealed record ServiceDataLocation(string DataDirectory);
 
 public interface IIpcRequestHandler
 {
-    Task<IpcResponse> HandleAsync(IpcRequest request, CancellationToken cancellationToken);
+    /// <param name="caller">The connecting client, as identified by the transport (pipe client process id).</param>
+    Task<IpcResponse> HandleAsync(IpcRequest request, IpcCaller caller, CancellationToken cancellationToken);
 }
 
 /// <summary>
 /// Executes UI commands. Anything that would loosen a block (remove/disable/delete/edit) is refused with
 /// <see cref="IpcErrorCodes.LockActive"/> while an enforcing lock covers the target; tightening
-/// (create list, add rule, enable, new lock) is always allowed.
+/// (create list, add rule, enable, new lock) is always allowed. New locks may only be requested from the active
+/// interactive console session (<see cref="IInteractiveSessionValidator"/>), and random-text unlocks are rate limited
+/// by <see cref="UnlockChallengeStore"/>.
 /// </summary>
 public sealed class CommandDispatcher(BlockListRepository blockLists, ScheduleRepository schedules, LockRepository locks,
     LogRepository logs, SettingsRepository settings, EnforcementEngine engine, ISystemClock clock, ISystemEnvironmentGuard guard,
-    UnlockChallengeStore challenges, HeartbeatTracker heartbeats, TimeZoneInfo timeZone, ILogger<CommandDispatcher> logger,
+    UnlockChallengeStore challenges, IInteractiveSessionValidator sessions, HeartbeatTracker heartbeats, TimeZoneInfo timeZone, ILogger<CommandDispatcher> logger,
     ServiceDataLocation? dataLocation = null) : IIpcRequestHandler
 {
     private static readonly TimeSpan MaxLockDuration = TimeSpan.FromDays(366);
     private static readonly string ServiceVersion =
         typeof(CommandDispatcher).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "0.0.0";
 
-    public async Task<IpcResponse> HandleAsync(IpcRequest request, CancellationToken cancellationToken)
+    public async Task<IpcResponse> HandleAsync(IpcRequest request, IpcCaller caller, CancellationToken cancellationToken)
     {
         var id = request.RequestId;
         try
@@ -51,7 +55,7 @@ public sealed class CommandDispatcher(BlockListRepository blockLists, ScheduleRe
                 IpcCommands.GetSchedules => IpcResponse.Ok(id, await schedules.GetAllAsync(cancellationToken)),
                 IpcCommands.SaveSchedule => await SaveScheduleAsync(id, Payload<Schedule>(request), cancellationToken),
                 IpcCommands.DeleteSchedule => await DeleteScheduleAsync(id, Payload<IdRequest>(request), cancellationToken),
-                IpcCommands.CreateLock => await CreateLockAsync(id, Payload<CreateLockRequest>(request), cancellationToken),
+                IpcCommands.CreateLock => await CreateLockAsync(id, caller, Payload<CreateLockRequest>(request), cancellationToken),
                 IpcCommands.RequestUnlockChallenge => await IssueChallengeAsync(id, Payload<IdRequest>(request), cancellationToken),
                 IpcCommands.SubmitUnlockChallenge => await SubmitChallengeAsync(id, Payload<SubmitUnlockRequest>(request), cancellationToken),
                 IpcCommands.RemoveLock => await RemoveLockAsync(id, Payload<IdRequest>(request), cancellationToken),
@@ -182,8 +186,14 @@ public sealed class CommandDispatcher(BlockListRepository blockLists, ScheduleRe
         return IpcResponse.Ok(id);
     }
 
-    private async Task<IpcResponse> CreateLockAsync(Guid id, CreateLockRequest req, CancellationToken ct)
+    private async Task<IpcResponse> CreateLockAsync(Guid id, IpcCaller caller, CreateLockRequest req, CancellationToken ct)
     {
+        if (!sessions.IsInteractiveConsoleCaller(caller))
+        {
+            logger.LogWarning("Refused lock creation from process {Pid} outside the active console session.", caller.ProcessId);
+            return IpcResponse.Fail(id, IpcErrorCodes.Unauthorized, "Locks can only be created from the signed-in desktop session.");
+        }
+
         if (req.BlockListId is { } listId && await blockLists.GetAsync(listId, ct) is null)
             return NotFound(id, "Blocklist");
 
@@ -229,7 +239,10 @@ public sealed class CommandDispatcher(BlockListRepository blockLists, ScheduleRe
         if (lck.Type != LockType.RandomText)
             return IpcResponse.Fail(id, IpcErrorCodes.InvalidRequest, "Only random-text locks can be unlocked early.");
 
-        return IpcResponse.Ok(id, new UnlockChallenge(lck.Id, challenges.Issue(lck.Id, lck.RandomTextLength ?? 50)));
+        if (!challenges.TryIssue(lck.Id, lck.RandomTextLength ?? 50, out var text, out var retryAfter))
+            return TooManyAttempts(id, retryAfter);
+
+        return IpcResponse.Ok(id, new UnlockChallenge(lck.Id, text));
     }
 
     private async Task<IpcResponse> SubmitChallengeAsync(Guid id, SubmitUnlockRequest req, CancellationToken ct)
@@ -237,16 +250,26 @@ public sealed class CommandDispatcher(BlockListRepository blockLists, ScheduleRe
         var lck = await locks.GetAsync(req.LockId, ct);
         if (lck is null || lck.Status != LockStatus.Active) return NotFound(id, "Active lock");
 
-        var expected = challenges.Take(req.LockId);
-        if (expected is null)
-            return IpcResponse.Fail(id, IpcErrorCodes.InvalidRequest, "No valid challenge. Request a new unlock challenge.");
-
-        if (!LockEngine.TryUnlockWithText(lck, expected, req.Text, clock, out var unlocked))
+        var take = challenges.Take(req.LockId);
+        switch (take.Outcome)
         {
-            await LogSystemAsync($"Failed random-text unlock attempt for lock {lck.Id}.", ct);
-            return IpcResponse.Fail(id, IpcErrorCodes.InvalidRequest, "The text did not match. Request a new challenge and try again.");
+            case ChallengeTakeOutcome.Missing:
+                return IpcResponse.Fail(id, IpcErrorCodes.InvalidRequest, "No valid challenge. Request a new unlock challenge.");
+            case ChallengeTakeOutcome.TooFast:
+                await LogSystemAsync($"Rejected random-text unlock for lock {lck.Id}: submitted faster than it can be typed.", ct);
+                return TooManyAttempts(id, challenges.RemainingBackoff(lck.Id));
         }
 
+        if (!LockEngine.TryUnlockWithText(lck, take.Text!, req.Text, clock, out var unlocked))
+        {
+            var wait = challenges.RecordFailure(lck.Id);
+            await LogSystemAsync($"Failed random-text unlock attempt for lock {lck.Id}.", ct);
+            return IpcResponse.Fail(id, IpcErrorCodes.InvalidRequest,
+                string.Create(CultureInfo.InvariantCulture,
+                    $"The text did not match. Wait {Math.Ceiling(wait.TotalSeconds)} seconds, then request a new challenge."));
+        }
+
+        challenges.Reset(lck.Id);
         await locks.UpdateAsync(unlocked, ct);
         await LogSystemAsync($"Lock {lck.Id} unlocked early with random text.", ct);
         await engine.RefreshAsync(ct);
@@ -308,6 +331,10 @@ public sealed class CommandDispatcher(BlockListRepository blockLists, ScheduleRe
             throw new ArgumentException($"Locks cannot be longer than {MaxLockDuration.TotalDays} days.");
         return TimeSpan.FromSeconds(seconds);
     }
+
+    private static IpcResponse TooManyAttempts(Guid id, TimeSpan retryAfter) =>
+        IpcResponse.Fail(id, IpcErrorCodes.InvalidRequest, string.Create(CultureInfo.InvariantCulture,
+            $"Too many unlock attempts. Wait {Math.Max(1, Math.Ceiling(retryAfter.TotalSeconds))} seconds, then request a new challenge."));
 
     private static T Payload<T>(IpcRequest request) =>
         request.GetPayload<T>() ?? throw new ArgumentException("The request payload is missing.");

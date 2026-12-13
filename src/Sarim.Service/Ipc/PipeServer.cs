@@ -1,7 +1,9 @@
 using System.IO.Pipes;
+using System.Runtime.InteropServices;
 using System.Security.AccessControl;
 using System.Security.Principal;
 using System.Text.Json;
+using Microsoft.Win32.SafeHandles;
 using Sarim.Core.Ipc;
 
 namespace Sarim.Service.Ipc;
@@ -21,8 +23,12 @@ namespace Sarim.Service.Ipc;
 /// Exhaustion: each connection carries one request and is dropped after <see cref="IdleClientTimeout"/> if it sends
 /// nothing, and the pool has <see cref="MaxInstances"/> instances, so idle connections cannot starve the UI or uninstaller.
 /// </para>
+/// <para>
+/// Caller identity: the client process id (<c>GetNamedPipeClientProcessId</c>) is passed to the handler so lock creation
+/// can be limited to the active interactive console session.
+/// </para>
 /// </summary>
-public sealed class PipeServer(string pipeName, IIpcRequestHandler handler, ILogger<PipeServer> logger) : BackgroundService
+public sealed partial class PipeServer(string pipeName, IIpcRequestHandler handler, ILogger<PipeServer> logger) : BackgroundService
 {
     public const int MaxInstances = 16;
     public static readonly TimeSpan IdleClientTimeout = TimeSpan.FromSeconds(5);
@@ -122,9 +128,23 @@ public sealed class PipeServer(string pipeName, IIpcRequestHandler handler, ILog
         if (request is null)
             return;
 
-        var response = await handler.HandleAsync(request, ct);
+        var response = await handler.HandleAsync(request, IdentifyClient(pipe), ct);
         await PipeFraming.WriteAsync(pipe, response, deadline.Token);
     }
+
+    /// <summary>Reads the connected client's process id from the pipe handle (used to check its session).</summary>
+    private IpcCaller IdentifyClient(NamedPipeServerStream pipe)
+    {
+        if (GetNamedPipeClientProcessId(pipe.SafePipeHandle, out var pid) && pid is > 0 and <= int.MaxValue)
+            return new IpcCaller((int)pid);
+
+        logger.LogDebug("Could not read the pipe client process id (error {Error}).", Marshal.GetLastPInvokeError());
+        return IpcCaller.Unknown;
+    }
+
+    [LibraryImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool GetNamedPipeClientProcessId(SafePipeHandle pipe, out uint clientProcessId);
 
     private NamedPipeServerStream CreateServerStream(PipeOptions extraOptions)
     {
