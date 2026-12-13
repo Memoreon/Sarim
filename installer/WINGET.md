@@ -20,10 +20,12 @@ request, made with [wingetcreate](https://github.com/microsoft/winget-create).
 ## First submission: `wingetcreate new`
 
 ```powershell
-wingetcreate new "https://github.com/<owner>/<repo>/releases/download/v0.4.0/Sarim-Setup-0.4.0.exe|x64"
+wingetcreate new --out .\artifacts\winget "https://github.com/<owner>/<repo>/releases/download/v0.4.0/Sarim-Setup-0.4.0.exe"
 ```
 
 `new` is interactive. It downloads the installer, detects the Inno Setup type and asks for the remaining fields.
+Unlike `update --urls`, `new` does **not** accept the `|x64` override: it treats it as part of the URL and the
+download fails with `NotFound`. Pass the plain URL and set `Architecture: x64` in the installer manifest afterwards.
 Use these answers:
 
 | Field | Value |
@@ -35,7 +37,7 @@ Use these answers:
 | `License` | the project's license |
 | `ShortDescription` | Tamper-resistant website, app and full-PC blocker for Windows |
 | `InstallerType` | `inno` |
-| `Architecture` | `x64`. The setup program itself is a 32-bit Inno Setup executable, so detection says `x86`. Always add `\|x64` to the URL |
+| `Architecture` | `x64`. The setup program itself is a 32-bit Inno Setup executable, so detection says `x86`. With `new`, edit the manifest to `x64`; with `update`, add `\|x64` to the URL |
 | `Scope` | `machine` |
 | `ElevationRequirement` | `elevatesSelf` (`PrivilegesRequired=admin`, so Setup asks for elevation itself) |
 | `UpgradeBehavior` | `install` (Setup upgrades in place; data in `C:\ProgramData\Sarim` is kept) |
