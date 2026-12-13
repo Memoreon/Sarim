@@ -15,7 +15,8 @@ request, made with [wingetcreate](https://github.com/microsoft/winget-create).
 4. Create a GitHub personal access token (classic, `public_repo` scope) for the pull request. Pass it with
    `--token`, or store it once with `wingetcreate token --store`. Never commit it.
 5. Test the release installer in Windows Sandbox first: interactive install, `/VERYSILENT` install, upgrade,
-   uninstall, and the refusal while a strict lock is active.
+   uninstall, the refusal while a strict lock is active, and the refusal (dialog / silent exit code 1) on a clean
+   Sandbox that has no .NET 10 runtimes.
 
 ## First submission: `wingetcreate new`
 
@@ -42,6 +43,33 @@ Use these answers:
 | `ElevationRequirement` | `elevatesSelf` (`PrivilegesRequired=admin`, so Setup asks for elevation itself) |
 | `UpgradeBehavior` | `install` (Setup upgrades in place; data in `C:\ProgramData\Sarim` is kept) |
 | `ProductCode` | `{672E21A6-B8B9-40D7-9B5D-3B761EDFF1DD}_is1` (the fixed `AppId` plus `_is1`) |
+| `Dependencies` | `PackageDependencies`: `Microsoft.DotNet.DesktopRuntime.10` and `Microsoft.DotNet.AspNetCore.10` (see below) |
+
+### .NET 10 runtime dependencies
+
+Since 0.5.0 the installer is framework-dependent: it doesn't bundle .NET, so the setup is small and users can see
+which runtimes are on their PC. Setup refuses to install (exit code 1, no UI in silent mode) unless both of these are
+installed **machine-wide for x64**. Per-user installs don't count, because the Sarim services run as LocalSystem:
+
+| Runtime | Needed by | winget package |
+|---|---|---|
+| .NET Desktop Runtime 10 (x64), also brings Microsoft.NETCore.App | Sarim.UI (WPF), Sarim.Guardian | `Microsoft.DotNet.DesktopRuntime.10` |
+| ASP.NET Core Runtime 10 (x64) | Sarim.Service (Kestrel loopback API for the extension) | `Microsoft.DotNet.AspNetCore.10` |
+
+Declare them in the **installer manifest** so `winget install <Publisher>.Sarim` (for example `Memoreon.Sarim`)
+installs them first, transparently and as separate packages the user can see and update. Both runtime packages
+install machine-wide. `wingetcreate new` doesn't ask for dependencies, so add the block by hand, and check that
+`wingetcreate update` kept it:
+
+```yaml
+Dependencies:
+  PackageDependencies:
+    - PackageIdentifier: Microsoft.DotNet.DesktopRuntime.10
+    - PackageIdentifier: Microsoft.DotNet.AspNetCore.10
+```
+
+The block can sit at the root of the installer manifest (it applies to every installer) or inside the `x64` entry
+under `Installers`. Without it, a winget install on a PC without the runtimes fails with exit code 1.
 
 Then check the generated installer manifest for these points before submitting:
 
@@ -57,9 +85,13 @@ InstallModes:
 # winget's default Inno switches are already right:
 #   silent:              /SP- /VERYSILENT /SUPPRESSMSGBOXES /NORESTART
 #   silentWithProgress:  /SP- /SILENT /SUPPRESSMSGBOXES /NORESTART
+Dependencies:
+  PackageDependencies:
+    - PackageIdentifier: Microsoft.DotNet.DesktopRuntime.10
+    - PackageIdentifier: Microsoft.DotNet.AspNetCore.10
 ExpectedReturnCodes:
-  - InstallerReturnCode: 1        # refused at startup: a strict lock is active (or the lock check failed)
-    ReturnResponse: blockedByPolicy
+  - InstallerReturnCode: 1        # refused at startup: a strict lock is active (or the lock check failed); also a
+    ReturnResponse: blockedByPolicy  # missing .NET 10 runtime, which the Dependencies above prevent
   - InstallerReturnCode: 7        # refused in "Preparing to install" (lock started, or services wouldn't stop)
     ReturnResponse: blockedByPolicy
   - InstallerReturnCode: 10       # files installed, but registering/starting the services failed

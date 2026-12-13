@@ -4,7 +4,9 @@
     Installs (or upgrades) صَارِم (Sarim): Sarim.Service, Sarim.Guardian and Sarim.UI.
 
 .DESCRIPTION
-    1. Publishes the three apps as self-contained, single-file win-x64 Release builds.
+    1. Publishes the three apps as framework-dependent win-x64 Release builds into one folder, so they share
+       Sarim.Core.dll and the common NuGet DLLs. Running them needs the machine-wide x64 .NET 10 Desktop Runtime
+       and ASP.NET Core 10 Runtime (Sarim-Setup.exe checks for both; they are not bundled).
     2. Copies them (plus the browser extension) to C:\Program Files\Sarim and locks the folder down:
        SYSTEM and Administrators have Full control; Users have Read & execute only.
     3. Locks down C:\ProgramData\Sarim: SYSTEM and Administrators have Full control; Users may only list the
@@ -251,19 +253,21 @@ if ($SkipCopy) {
 }
 
 <#
-    Publishes the three apps (self-contained, single-file, win-x64 Release) and assembles one flat folder:
-    the executables and their native DLLs, Extension\, and scripts\ (so the folder is a complete package).
+    Publishes the three apps (framework-dependent, not single-file, win-x64 Release) and assembles one flat folder:
+    each app's .exe/.dll/.deps.json/.runtimeconfig.json, the shared DLLs (Sarim.Core.dll, NuGet packages, native
+    e_sqlite3.dll), Extension\, and scripts\ (so the folder is a complete package).
 #>
 function New-SarimLayout([string]$Destination) {
     foreach ($p in $Projects) {
         $out = Join-Path $Stage $p.Name
         Invoke-Native 'dotnet' @('publish', (Join-Path $RepoRoot $p.Path), '-c', 'Release', '-r', 'win-x64',
-            '--self-contained', 'true', '-p:PublishSingleFile=true', '-p:IncludeNativeLibrariesForSelfExtract=false',
+            '--self-contained', 'false', '-p:PublishSingleFile=false',
             '-p:DebugType=none', '-p:DebugSymbols=false', '-o', $out, '--nologo', '-v', 'minimal')
         Get-ChildItem $out -Filter 'appsettings.Development.json' -Recurse | Remove-Item -Force
     }
 
-    # All three apps share one folder; any file published by more than one must be byte-identical.
+    # All three apps share one folder; any file published by more than one (Sarim.Core.dll, NuGet DLLs) must be
+    # byte-identical. Per-app files (<App>.dll, .deps.json, .runtimeconfig.json) have distinct names.
     $byName = @{}
     foreach ($p in $Projects) {
         $root = Join-Path $Stage $p.Name
@@ -321,7 +325,7 @@ try {
             Write-Step "Installing from package $PackageDir"
             $Layout = $PackageDir
         } else {
-            Write-Step 'Publishing self-contained win-x64 Release builds'
+            Write-Step 'Publishing framework-dependent win-x64 Release builds'
             $Layout = Join-Path $Stage 'layout'
             New-SarimLayout $Layout
         }

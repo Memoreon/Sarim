@@ -4,8 +4,11 @@
     Builds the صَارِم (Sarim) Windows installer: artifacts\Sarim-Setup-<version>.exe plus artifacts\SHA256SUMS.txt.
 
 .DESCRIPTION
-    1. Builds the self-contained payload with install-service.ps1 -PackageOnly (artifacts\Sarim-package): the three
-       executables, their native DLLs, Extension\ and scripts\. Needs the .NET 10 SDK, no admin rights.
+    1. Builds the payload with install-service.ps1 -PackageOnly (artifacts\Sarim-package): the three apps published
+       framework-dependent (--self-contained false, PublishSingleFile=false) into one folder, so they share
+       Sarim.Core.dll and the common NuGet DLLs, plus Extension\ and scripts\. Needs the .NET 10 SDK, no admin rights.
+       The .NET runtimes are not bundled: Setup requires the machine-wide x64 .NET 10 Desktop Runtime and ASP.NET Core
+       10 Runtime and points users to the Microsoft download page when they are missing.
     2. Compiles installer\Sarim.iss with Inno Setup 6.3+ (ISCC.exe).
     3. Writes artifacts\SHA256SUMS.txt (sha256sum format) for the installer.
 
@@ -119,9 +122,22 @@ if ($SkipPackage) {
     Invoke-Native $hostExe @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', (Join-Path $PSScriptRoot 'install-service.ps1'),
         '-PackageOnly', '-PackageDir', $PackageDir)
 }
-foreach ($required in 'Sarim.Service.exe', 'Sarim.Guardian.exe', 'Sarim.UI.exe', 'Extension\manifest.json',
-                      'scripts\install-service.ps1', 'scripts\uninstall-service.ps1') {
-    if (-not (Test-Path (Join-Path $PackageDir $required))) { throw "The package is incomplete: $required is missing." }
+$required = New-Object Collections.Generic.List[string]
+foreach ($app in 'Sarim.Service', 'Sarim.Guardian', 'Sarim.UI') {
+    foreach ($ext in '.exe', '.dll', '.deps.json', '.runtimeconfig.json') { $required.Add("$app$ext") }
+}
+$required.AddRange([string[]]@('Sarim.Core.dll', 'Extension\manifest.json', 'scripts\install-service.ps1', 'scripts\uninstall-service.ps1'))
+foreach ($file in $required) {
+    if (-not (Test-Path (Join-Path $PackageDir $file))) { throw "The package is incomplete: $file is missing." }
+}
+# Framework-dependent only: a self-contained or single-file payload (e.g. a stale -SkipPackage folder) would bundle
+# the runtime again. Self-contained publishes write "includedFrameworks" and ship hostfxr.dll / coreclr.dll.
+foreach ($app in 'Sarim.Service', 'Sarim.Guardian', 'Sarim.UI') {
+    $config = Get-Content (Join-Path $PackageDir "$app.runtimeconfig.json") -Raw | ConvertFrom-Json
+    if ($config.runtimeOptions.PSObject.Properties['includedFrameworks']) { throw "$app is published self-contained; rebuild the package." }
+}
+foreach ($runtimeFile in 'hostfxr.dll', 'hostpolicy.dll', 'coreclr.dll') {
+    if (Test-Path (Join-Path $PackageDir $runtimeFile)) { throw "The package contains $runtimeFile (self-contained); rebuild the package." }
 }
 
 # ---------------------------------------------------------------- 2. compile

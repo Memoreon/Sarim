@@ -12,6 +12,12 @@
 ;   scripts\uninstall-service.ps1  -CheckLockOnly          strict-lock check (exit 3 = locked)
 ;                                  -KeepInstallDir -Data   uninstall cleanup
 ;
+; The payload is framework-dependent (shared Sarim.Core.dll and NuGet DLLs in {app}); the .NET runtimes are NOT
+; bundled. InitializeSetup refuses to continue unless the machine-wide x64 .NET 10 Desktop Runtime and ASP.NET Core 10
+; Runtime are installed (Sarim.Service uses Kestrel). Machine-wide matters: the Sarim and SarimGuardian services run as
+; LocalSystem, whose apphost never sees a per-user %LOCALAPPDATA%\dotnet or a user's DOTNET_ROOT. Interactive: a
+; bilingual message offers the official download page. Silent: no UI, logged, exit code 1.
+;
 ; Extra command-line switches (setup and uninstaller):
 ;   /FORCE      skip the strict-lock check (development / recovery; the uninstaller then lifts the blocks first)
 ;   /PURGEDATA  uninstaller only: also delete C:\ProgramData\Sarim without asking (default in silent mode: keep)
@@ -24,7 +30,8 @@
 ; the hashes taken at compile time, and runs them from there. DeinitializeSetup/-Uninstall delete the folder; when a
 ; script failed, only the transcript is kept there (still admin-only) so the error message can point to it.
 ;
-; Exit codes besides Inno Setup's own: 1 = refused (strict lock active, or the check failed) at startup,
+; Exit codes besides Inno Setup's own: 1 = refused at startup (strict lock active, the check failed, or a required
+; .NET 10 runtime is missing),
 ; 7 = refused in "Preparing to install" (lock started meanwhile, or the services couldn't be stopped),
 ; 10 = files installed but registering/starting the services failed.
 
@@ -132,6 +139,8 @@ en.DirNotAllowed=Sarim always installs to %1, so it can't be installed to the fo
 ar.DirNotAllowed=يُثبَّت صارم دائمًا في ‎%1، لذا لا يمكن تثبيته في المجلد المحدد بالخيار ‎/DIR:%n%n‎%2
 en.StagingFailed=Setup couldn't prepare a protected folder for its maintenance scripts, so it stopped to be safe.%n%nDetails: %1
 ar.StagingFailed=تعذّر على برنامج الإعداد تجهيز مجلد محمي لسكربتات الصيانة، لذا توقّف احتياطًا.%n%nالتفاصيل: %1
+en.RuntimeMissing=Sarim needs these Microsoft runtimes, installed for all users (x64), and Setup couldn't find them:%n%n%1%nThey are intentionally not bundled with Sarim, so you always know which runtimes are on your PC. The Sarim services run as SYSTEM, so a per-user .NET install isn't enough.%n%nOpen the official Microsoft download page now?%n%2%n%nSetup will close. Run it again after installing them.
+ar.RuntimeMissing=يحتاج صارم إلى بيئات التشغيل التالية من Microsoft مثبّتة لجميع المستخدمين (x64)، ولم يعثر عليها برنامج الإعداد:%n%n%1%nلا تُضمَّن مع صارم عن قصد، لتعرف دائمًا بيئات التشغيل الموجودة على جهازك. تعمل خدمات صارم بحساب SYSTEM، لذا لا يكفي تثبيت ‎.NET لمستخدم واحد فقط.%n%nهل تريد فتح صفحة التنزيل الرسمية من Microsoft الآن؟%n‎%2%n%nسيُغلق برنامج الإعداد. شغّله مرة أخرى بعد تثبيتها.
 en.StatusStopping=Stopping the Sarim services...
 ar.StatusStopping=جارٍ إيقاف خدمات صارم...
 en.StatusRegistering=Securing files and starting the Sarim services...
@@ -142,13 +151,24 @@ ar.StatusRegistering=جارٍ تأمين الملفات وتشغيل خدمات 
 ; copied into the protected staging folder and hash-checked; the {tmp} copies are never run.
 Source: "{#PackageDir}\scripts\uninstall-service.ps1"; Flags: dontcopy
 Source: "{#PackageDir}\scripts\install-service.ps1"; Flags: dontcopy
-; The self-contained layout: Sarim.Service.exe, Sarim.Guardian.exe, Sarim.UI.exe, native DLLs, Extension\, scripts\.
+; The framework-dependent layout, one flat folder shared by the three apps: Sarim.Service/Guardian/UI .exe + .dll +
+; .deps.json + .runtimeconfig.json, the shared DLLs (Sarim.Core.dll, NuGet packages, native e_sqlite3.dll),
+; appsettings.json, Assets\ (font licence), Extension\ and scripts\.
 Source: "{#PackageDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [InstallDelete]
 ; Folders whose file list may change between versions; everything else is overwritten in place.
 Type: filesandordirs; Name: "{app}\Extension"
 Type: filesandordirs; Name: "{app}\Assets"
+; Left behind by the self-contained builds (0.4.x and older). A framework-dependent app probes its own folder for
+; native libraries before the shared framework, so stale copies would shadow the installed runtime's WPF / ASP.NET
+; Core native DLLs.
+Type: files; Name: "{app}\D3DCompiler_47_cor3.dll"
+Type: files; Name: "{app}\PenImc_cor3.dll"
+Type: files; Name: "{app}\PresentationNative_cor3.dll"
+Type: files; Name: "{app}\vcruntime140_cor3.dll"
+Type: files; Name: "{app}\wpfgfx_cor3.dll"
+Type: files; Name: "{app}\aspnetcorev2_inprocess.dll"
 
 [UninstallDelete]
 ; uninstall-service.ps1 runs with -KeepInstallDir; Setup removes the folder (it also holds unins000.*).
@@ -161,6 +181,8 @@ Filename: "{app}\Sarim.UI.exe"; Description: "{cm:LaunchProgram,{#AppName}}"; Fl
 const
   LockedExitCode = 3;
   RegistrationFailedExitCode = 10;
+  DotNetDownloadUrl = 'https://dotnet.microsoft.com/en-us/download/dotnet/10.0';
+  DotNetRegKey = 'SOFTWARE\dotnet\Setup\InstalledVersions\x64';
 
 var
   ServicesStopped: Boolean;
@@ -442,13 +464,92 @@ begin
   Result := RegistrationOk;
 end;
 
+{ ---------------------------------------------------------------- .NET 10 runtime prerequisite }
+
+{ The x64 dotnet root the services' apphost uses: the machine-wide registered InstallLocation (the apphost reads it
+  from the 32-bit registry view), otherwise the default C:\Program Files\dotnet. Per-user installs and DOTNET_ROOT
+  are deliberately ignored: LocalSystem never sees them. }
+function DotNetRoot: String;
+begin
+  Result := '';
+  if not RegQueryStringValue(HKLM32, DotNetRegKey, 'InstallLocation', Result) or (Trim(Result) = '') then
+    Result := ExpandConstant('{commonpf64}\dotnet');
+  Result := RemoveBackslashUnlessRoot(Trim(Result));
+end;
+
+{ True when <Root>\shared\<Framework>\10.x.y holds a release (not preview) build of that framework. The default
+  roll-forward policy never picks a prerelease for the 10.0.0 the apps ask for. }
+function SharedFrameworkPresent(const Root, Framework: String): Boolean;
+var
+  FindRec: TFindRec;
+  Base: String;
+begin
+  Result := False;
+  Base := AddBackslash(Root) + 'shared\' + Framework + '\';
+  if FindFirst(Base + '10.*', FindRec) then begin
+    try
+      repeat
+        if ((FindRec.Attributes and FILE_ATTRIBUTE_DIRECTORY) <> 0) and (Pos('-', FindRec.Name) = 0) and
+           FileExists(Base + FindRec.Name + '\' + Framework + '.deps.json') then begin
+          Log(Format('Found %s %s in %s', [Framework, FindRec.Name, Root]));
+          Result := True;
+          Exit;
+        end;
+      until not FindNext(FindRec);
+    finally
+      FindClose(FindRec);
+    end;
+  end;
+  if not Result then
+    Log(Format('%s 10.x (x64) was not found in %s', [Framework, Root]));
+end;
+
+{ Returns '' when both runtimes are installed machine-wide, otherwise one line per missing runtime.
+  Sarim.UI needs Microsoft.WindowsDesktop.App, Sarim.Service needs Microsoft.AspNetCore.App (Kestrel); the Desktop
+  Runtime also installs Microsoft.NETCore.App, which Sarim.Guardian needs. }
+function MissingRuntimes: String;
+var
+  Root: String;
+begin
+  Result := '';
+  Root := DotNetRoot;
+  Log('x64 .NET root used by the services: ' + Root);
+  if not SharedFrameworkPresent(Root, 'Microsoft.WindowsDesktop.App') then
+    Result := Result + '• .NET Desktop Runtime 10 (x64)' + #13#10;
+  if not SharedFrameworkPresent(Root, 'Microsoft.AspNetCore.App') then
+    Result := Result + '• ASP.NET Core Runtime 10 (x64)' + #13#10;
+end;
+
+{ Returns True when the runtimes are present. Otherwise: interactive, explain and offer the download page;
+  silent, log only (no modal UI). Either way Setup then exits with code 1. }
+function RuntimePrerequisiteMet: Boolean;
+var
+  Missing: String;
+  Code: Integer;
+begin
+  Missing := MissingRuntimes;
+  Result := Missing = '';
+  if Result then
+    Exit;
+  Log('Setup refused: missing prerequisite(s), machine-wide x64: ' + Trim(Missing) + ' - download: ' + DotNetDownloadUrl);
+  if WizardSilent then
+    Exit;
+  if MsgBox(FmtMessage(CustomMessage('RuntimeMissing'), [Missing, DotNetDownloadUrl]), mbError, MB_YESNO) = IDYES then
+    { Open the browser as the signed-in user, not elevated. }
+    if not ShellExecAsOriginalUser('open', DotNetDownloadUrl, '', '', SW_SHOWNORMAL, ewNoWait, Code) then
+      Log('Could not open ' + DotNetDownloadUrl + ': ' + SysErrorMessage(Code));
+end;
+
 { ---------------------------------------------------------------- setup }
 
 function InitializeSetup: Boolean;
 var
   Reason, Dir: String;
 begin
-  Result := True;
+  { Before anything else (no staging folder, no scripts run): without the runtimes nothing can be installed. }
+  Result := RuntimePrerequisiteMet;
+  if not Result then
+    Exit;
   { SEC-013: the scripts, service registration and ACL hardening all assume the fixed folder; fail closed. }
   Dir := DirSwitchValue;
   if (Dir <> '') and not SamePath(Dir, ExpectedAppDir) then
