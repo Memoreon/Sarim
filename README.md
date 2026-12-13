@@ -69,10 +69,14 @@ Sarim-Setup-0.5.0.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART            # inst
 | 7 | Refused in *Preparing to install*: a lock started meanwhile, or the services couldn't be stopped |
 | 10 | Files installed, but registering or starting the services failed |
 
-Other codes are Inno Setup's own. Setup writes its own log to `%TEMP%\Setup Log *.txt`. The setup scripts never run
-from or log to `%TEMP%`: Setup stages them in an admin-only folder, `%SystemRoot%\Temp\SarimSetup-<random>`, and
-deletes it when it finishes. If a script fails, its transcript `Sarim-Setup-scripts.log` is kept in that folder and
-the error message shows the path.
+Other codes are Inno Setup's own.
+
+**Logs.** Setup always writes its own log to `%TEMP%\Setup Log <date> #<n>.txt`, and the setup scripts' output is
+copied into it. The scripts themselves never run from or log to `%TEMP%`. Setup stages them in a new admin-only
+folder, `%SystemRoot%\Temp\SarimSetup-<random>` (usually `C:\Windows\Temp\SarimSetup-<random>`), and deletes that
+folder when it finishes. If a script fails, only its transcript is kept, at
+`C:\Windows\Temp\SarimSetup-<random>\Sarim-Setup-scripts.log`, and the error message shows the full path. The
+folder is readable by administrators only, so open the log from an elevated prompt.
 
 ### winget
 
@@ -80,9 +84,9 @@ Not published yet. Once the manifest is accepted into `microsoft/winget-pkgs` (s
 [installer/WINGET.md](installer/WINGET.md)):
 
 ```powershell
-winget install --id <Publisher>.Sarim -e        # placeholder id
-winget upgrade --id <Publisher>.Sarim -e
-winget uninstall --id <Publisher>.Sarim -e
+winget install --id Memoreon.Sarim -e
+winget upgrade --id Memoreon.Sarim -e
+winget uninstall --id Memoreon.Sarim -e
 ```
 
 winget then installs the two required .NET 10 runtimes automatically, as package dependencies.
@@ -91,7 +95,7 @@ winget then installs the two required .NET 10 runtimes automatically, as package
 
 | Component | Runs as | What it does |
 |---|---|---|
-| `Sarim.Service` | Windows service `Sarim`, LocalSystem | Evaluates schedules and locks. Enforces blocks through the `hosts` file (re-checked every 3 s), Chrome/Edge/Brave DoH policies and the app killer (1 s scan). Closes browsers whose extension stops sending heartbeats (6 s). Optionally disables Task Manager during strict locks. Hosts the named pipe for the UI and the loopback API for the extension. |
+| `Sarim.Service` | Windows service `Sarim`, LocalSystem | Evaluates schedules and locks. Enforces blocks through the `hosts` file (re-checked every 3 s), Chrome/Edge/Brave/Firefox DoH policies, the Chrome/Edge/Brave Guest mode policy during strict locks, and the app killer (1 s scan). Closes browsers whose extension stops sending heartbeats (6 s). Optionally disables Task Manager during strict locks. Hosts the named pipe for the UI and the loopback API for the extension. |
 | `Sarim.Guardian` | Windows service `SarimGuardian`, LocalSystem | Restarts the service if it is stopped. The service restarts the Guardian while a lock is enforcing (a mutual watchdog). |
 | `Sarim.UI` | The signed-in user | WPF dashboard and tray icon: blocklists, schedule painter, lock wizard, settings. |
 | `Sarim.Extension` | Chrome / Edge / Brave | Manifest V3. Blocks URL paths, keywords and page titles; polls `GET /api/rules` and sends `POST /api/heartbeat` every 2 s. |
@@ -250,6 +254,13 @@ need a blocked app, site or the PC during that time. Sarim is provided **"as is"
 the authors are not liable for lost work, missed deadlines or any other loss caused by a lock you configured. See
 [LICENSE](LICENSE) for the full terms. If you lock yourself in by mistake, the recovery step above
 (`DEV_BYPASS.flag`) lifts every block, but it needs administrator rights, so keep an admin account you can use.
+
+## Privacy
+
+Sarim collects no personal data and makes no external network calls. The browser extension talks only to the Sarim
+service on your own PC at `http://127.0.0.1:41927`, and everything Sarim stores stays in `C:\ProgramData\Sarim`. See
+[PRIVACY.md](PRIVACY.md) for the full privacy policy. Its public URL is the privacy policy URL for the Chrome Web
+Store and Edge Add-ons listings.
 
 ## License and third-party notices
 
