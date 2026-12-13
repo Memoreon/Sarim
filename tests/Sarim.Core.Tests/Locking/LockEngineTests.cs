@@ -196,16 +196,16 @@ public class LockEngineTests
     }
 
     [Fact]
-    public void Frozen_turkey_locks_whole_pc_for_duration()
+    public void Workstation_lock_locks_whole_pc_for_duration()
     {
         var clock = new FakeClock();
-        var lck = LockEngine.CreateFrozenTurkey(TimeSpan.FromMinutes(20), clock);
+        var lck = LockEngine.CreateWorkstationLock(TimeSpan.FromMinutes(20), clock);
 
         var during = Eval(lck, clock);
         clock.Advance(TimeSpan.FromMinutes(20));
         var after = Eval(during.Lock, clock);
 
-        Assert.Equal(LockType.FrozenTurkey, lck.Type);
+        Assert.Equal(LockType.WorkstationLock, lck.Type);
         Assert.Null(lck.BlockListId);
         Assert.True(during.IsEnforcing);
         Assert.False(after.IsEnforcing);

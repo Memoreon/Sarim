@@ -1,4 +1,5 @@
 using Sarim.Core.Data;
+using Sarim.Core.Models;
 using Microsoft.Data.Sqlite;
 
 namespace Sarim.Core.Tests.Data;
@@ -55,6 +56,28 @@ public class SarimDatabaseTests : DatabaseTestBase
         await Db.InitializeAsync();
 
         Assert.Single(await repo.GetAllAsync());
+    }
+
+    [Fact]
+    public async Task Upgrade_from_v2_renames_legacy_workstation_lock_rows()
+    {
+        // A v0.4.x database: schema v2 with a lock row stored under the legacy type name.
+        await using (var conn = await Db.OpenAsync())
+        await using (var cmd = conn.CreateCommand())
+        {
+            cmd.CommandText = $"""
+                INSERT INTO locks (type, created_utc, status) VALUES ('{SarimDatabase.LegacyWorkstationLockTypeName}', 0, 'Active');
+                INSERT INTO locks (type, created_utc, status) VALUES ('Timer', 0, 'Active');
+                PRAGMA user_version = 2;
+                """;
+            await cmd.ExecuteNonQueryAsync();
+        }
+
+        await Db.InitializeAsync();
+
+        var locks = await new LockRepository(Db).GetActiveAsync();
+        Assert.Equal([LockType.WorkstationLock, LockType.Timer], locks.Select(l => l.Type));
+        Assert.Equal((long)SarimDatabase.SchemaVersion, await ScalarAsync("PRAGMA user_version;"));
     }
 
     [Fact]

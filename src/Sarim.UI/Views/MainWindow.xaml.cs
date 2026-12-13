@@ -16,7 +16,7 @@ using Wpf.Ui.Controls;
 namespace Sarim.UI.Views;
 
 /// <summary>
-/// Shell window. Closing it hides to the tray; only the tray's Exit quits (and not while Frozen Turkey is on,
+/// Shell window. Closing it hides to the tray; only the tray's Exit quits (and not while Workstation Lock is on,
 /// because this process is what re-locks the screen). The tray menu and tooltip follow the UI language.
 /// </summary>
 public partial class MainWindow : FluentWindow
@@ -216,8 +216,8 @@ public partial class MainWindow : FluentWindow
         // Pausing is only offered when nothing is locked (strict locks are never side-stepped from the tray).
         TrayPause.IsEnabled = status is { AnyLockEnforcing: false } && _app.Data.BlockLists.Any(l => l.Enabled);
 
-        // Quitting would stop the screen re-locking, so Frozen Turkey keeps the app alive.
-        TrayQuit.IsEnabled = !(_app.FrozenTurkey.IsFrozenTurkeyActive && _app.FrozenTurkey.CanLockWorkstation);
+        // Quitting would stop the screen re-locking, so Workstation Lock keeps the app alive.
+        TrayQuit.IsEnabled = !(_app.WorkstationLock.IsWorkstationLockActive && _app.WorkstationLock.CanLockWorkstation);
     }
 
     private void OnTrayLeftClick(Wpf.Ui.Tray.Controls.NotifyIcon sender, RoutedEventArgs e) => ShowFromTray();

@@ -8,7 +8,13 @@ namespace Sarim.Core.Data;
 /// </summary>
 public sealed class SarimDatabase
 {
-    public const int SchemaVersion = 2;
+    public const int SchemaVersion = 3;
+
+    /// <summary>
+    /// Legacy v0.4.x name of <see cref="Models.LockType.WorkstationLock"/> as stored in <c>locks.type</c>.
+    /// Kept only so the v3 migration can rewrite old rows; never written by current code.
+    /// </summary>
+    public const string LegacyWorkstationLockTypeName = "FrozenTurkey";
 
     private readonly string _connectionString;
 
@@ -44,6 +50,8 @@ public sealed class SarimDatabase
             await conn.ExecuteAsync(SchemaV1, cancellationToken, tx).ConfigureAwait(false);
         if (version < 2)
             await conn.ExecuteAsync(SchemaV2, cancellationToken, tx).ConfigureAwait(false);
+        if (version < 3)
+            await conn.ExecuteAsync(SchemaV3, cancellationToken, tx).ConfigureAwait(false);
         await conn.ExecuteAsync($"PRAGMA user_version = {SchemaVersion};", cancellationToken, tx).ConfigureAwait(false);
         await tx.CommitAsync(cancellationToken).ConfigureAwait(false);
     }
@@ -131,4 +139,8 @@ public sealed class SarimDatabase
             value  TEXT NOT NULL
         );
         """;
+
+    /// <summary>v3 (v0.5.0): rename the legacy v0.4 lock type to <c>WorkstationLock</c> so upgraded rows still parse.</summary>
+    private const string SchemaV3 =
+        $"UPDATE locks SET type = 'WorkstationLock' WHERE type = '{LegacyWorkstationLockTypeName}';";
 }

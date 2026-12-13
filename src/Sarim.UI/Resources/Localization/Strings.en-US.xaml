@@ -77,7 +77,7 @@
     <sys:String x:Key="Dash.HeroIdle">Nothing is blocked or locked right now.</sys:String>
     <sys:String x:Key="Dash.HeroUnlocked">Unlocked</sys:String>
     <sys:String x:Key="Dash.HeroUnlockedDetail">You can change or stop any blocklist. Start a focus session or lock a blocklist when you want to hold yourself to it.</sys:String>
-    <sys:String x:Key="Dash.SubjectFrozen">Freeze PC is on. Your PC stays locked</sys:String>
+    <sys:String x:Key="Dash.SubjectWorkstation">Workstation Lock is on. Your PC stays locked</sys:String>
     <sys:String x:Key="Dash.SubjectAll">Every blocklist is locked</sys:String>
     <sys:String x:Key="Dash.SubjectList">{0} is locked</sys:String>
     <sys:String x:Key="Dash.HeroLineFor">{0} for</sys:String>
@@ -106,9 +106,9 @@
     <sys:String x:Key="Dash.SessionMinutesA11y">Session length in minutes</sys:String>
     <sys:String x:Key="Dash.SessionNoLists">Create a blocklist first to start a focus session.</sys:String>
     <sys:String x:Key="Dash.StartSession">Start focus</sys:String>
-    <sys:String x:Key="Dash.FreezeTitle">Freeze PC</sys:String>
-    <sys:String x:Key="Dash.FreezeBody">Lock the whole PC for a while. It locks again each time you sign in until the time is up.</sys:String>
-    <sys:String x:Key="Dash.FreezeButton">Lock my PC…</sys:String>
+    <sys:String x:Key="Dash.WorkstationLockTitle">Workstation Lock</sys:String>
+    <sys:String x:Key="Dash.WorkstationLockBody">Lock the whole PC for a while. It locks again each time you sign in until the time is up.</sys:String>
+    <sys:String x:Key="Dash.WorkstationLockButton">Lock my PC…</sys:String>
     <sys:String x:Key="Dash.ActiveLocks">Active locks</sys:String>
     <sys:String x:Key="Dash.NoLocks">No locks right now. Lock a blocklist from Strict lock when you want to hold yourself to it.</sys:String>
     <sys:String x:Key="Dash.SessionDoneTitle">Focus session finished</sys:String>
@@ -116,12 +116,12 @@
     <sys:String x:Key="Dash.SessionConfirmTitle">Start a focus session?</sys:String>
     <sys:String x:Key="Dash.SessionConfirmBody">{0} will be blocked and locked for {1}. It can't be stopped early.</sys:String>
     <sys:String x:Key="Dash.SessionStarted">Focus session started</sys:String>
-    <sys:String x:Key="Dash.FreezeDialogTitle">Freeze your PC?</sys:String>
-    <sys:String x:Key="Dash.FreezeDialogBody">Your PC locks right away and locks again every time you sign in, until the time is up. There's no way to end it early.</sys:String>
-    <sys:String x:Key="Dash.FreezeDevTitle">Developer mode</sys:String>
-    <sys:String x:Key="Dash.FreezeDevBody">The lock will be recorded, but this build won't lock the screen (debug build or &#x202A;DEV_BYPASS.flag&#x202C;).</sys:String>
-    <sys:String x:Key="Dash.FreezeConfirm">Lock my PC</sys:String>
-    <sys:String x:Key="Dash.FreezeStarted">Freeze PC started</sys:String>
+    <sys:String x:Key="Dash.WorkstationLockDialogTitle">Start Workstation Lock?</sys:String>
+    <sys:String x:Key="Dash.WorkstationLockDialogBody">Your PC locks right away and locks again every time you sign in, until the time is up. There's no way to end it early.</sys:String>
+    <sys:String x:Key="Dash.WorkstationLockDevTitle">Developer mode</sys:String>
+    <sys:String x:Key="Dash.WorkstationLockDevBody">The lock will be recorded, but this build won't lock the screen (debug build or &#x202A;DEV_BYPASS.flag&#x202C;).</sys:String>
+    <sys:String x:Key="Dash.WorkstationLockConfirm">Lock my PC</sys:String>
+    <sys:String x:Key="Dash.WorkstationLockStarted">Workstation Lock started</sys:String>
 
     <!-- Lock rows -->
     <sys:String x:Key="Lock.WholePc">the whole PC</sys:String>
@@ -129,7 +129,7 @@
     <sys:String x:Key="Lock.TitleRandom">{0}, random-text lock</sys:String>
     <sys:String x:Key="Lock.TitleRestart">{0}, locked until restart</sys:String>
     <sys:String x:Key="Lock.TitleSchedule">{0}, schedule lock</sys:String>
-    <sys:String x:Key="Lock.TitleFrozen">Freeze PC: the whole PC</sys:String>
+    <sys:String x:Key="Lock.TitleWorkstation">Workstation Lock: the whole PC</sys:String>
     <sys:String x:Key="Lock.DetailScheduleWaiting">Waiting for the next scheduled block. You can remove it until then.</sys:String>
     <sys:String x:Key="Lock.DetailScheduleActive">Protected for this scheduled block, {0} left.</sys:String>
     <sys:String x:Key="Lock.DetailRestart">Ends the next time Windows restarts.</sys:String>
@@ -344,7 +344,7 @@
     <sys:String x:Key="Set.ThemeSystem">System</sys:String>
     <sys:String x:Key="Set.Startup">Startup</sys:String>
     <sys:String x:Key="Set.LaunchTitle">Start Sarim when I sign in</sys:String>
-    <sys:String x:Key="Set.LaunchBody">Opens in the system tray. Needed for Freeze PC to re-lock the screen.</sys:String>
+    <sys:String x:Key="Set.LaunchBody">Opens in the system tray. Needed for Workstation Lock to re-lock the screen.</sys:String>
     <sys:String x:Key="Set.LaunchA11y">Start when I sign in</sys:String>
     <sys:String x:Key="Set.TrayTitle">Open in the tray</sys:String>
     <sys:String x:Key="Set.TrayBody">Start without showing this window. Closing the window always keeps Sarim in the tray.</sys:String>

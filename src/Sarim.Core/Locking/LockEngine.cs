@@ -15,8 +15,8 @@ public static class LockEngine
     public static LockRecord CreateTimer(TimeSpan duration, long? blockListId, ISystemClock clock) =>
         NewLock(LockType.Timer, clock) with { BlockListId = blockListId, Timeline = LockTimeline.Start(duration, clock) };
 
-    public static LockRecord CreateFrozenTurkey(TimeSpan duration, ISystemClock clock) =>
-        NewLock(LockType.FrozenTurkey, clock) with { Timeline = LockTimeline.Start(duration, clock) };
+    public static LockRecord CreateWorkstationLock(TimeSpan duration, ISystemClock clock) =>
+        NewLock(LockType.WorkstationLock, clock) with { Timeline = LockTimeline.Start(duration, clock) };
 
     public static LockRecord CreateRestart(long? blockListId, ISystemClock clock) =>
         NewLock(LockType.Restart, clock) with { BlockListId = blockListId, BootId = clock.BootId };
@@ -47,7 +47,7 @@ public static class LockEngine
         switch (lck.Type)
         {
             case LockType.Timer:
-            case LockType.FrozenTurkey:
+            case LockType.WorkstationLock:
             case LockType.RandomText when lck.Timeline is not null:
             {
                 var timeline = lck.Timeline!.Advance(clock);

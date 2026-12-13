@@ -104,11 +104,11 @@ public class ActiveRuleSetBuilderTests
     }
 
     [Fact]
-    public void Frozen_turkey_lock_sets_flag()
+    public void Workstation_lock_sets_flag()
     {
-        var rules = ActiveRuleSetBuilder.Build([], [], [Enforcing(LockType.FrozenTurkey, null)], MondayTen);
+        var rules = ActiveRuleSetBuilder.Build([], [], [Enforcing(LockType.WorkstationLock, null)], MondayTen);
 
-        Assert.True(rules.FrozenTurkeyActive);
+        Assert.True(rules.WorkstationLockActive);
     }
 
     [Fact]

@@ -19,7 +19,7 @@ public partial class App : Application
     private Mutex? _instance;
     private EventWaitHandle? _showSignal;
     private RegisteredWaitHandle? _showWait;
-    private FrozenTurkeySessionLocker? _frozenTurkey;
+    private WorkstationSessionLocker? _workstationLock;
 
     protected override void OnStartup(StartupEventArgs e)
     {
@@ -71,8 +71,8 @@ public partial class App : Application
         var dialogs = new ContentDialogService();
         var snackbar = new SnackbarService();
         var feedback = new UiFeedback(dialogs, snackbar);
-        _frozenTurkey = new FrozenTurkeySessionLocker(monitor, SystemEnvironmentGuard.CreateDefault());
-        var app = new AppServices(client, monitor, data, locks, uiSettings, feedback, _frozenTurkey);
+        _workstationLock = new WorkstationSessionLocker(monitor, SystemEnvironmentGuard.CreateDefault());
+        var app = new AppServices(client, monitor, data, locks, uiSettings, feedback, _workstationLock);
 
         var settingsVm = new SettingsViewModel(app);
         var pages = new Dictionary<Type, object>
@@ -116,7 +116,7 @@ public partial class App : Application
         _shutdown.Cancel();
         _showWait?.Unregister(null);
         _showSignal?.Dispose();
-        _frozenTurkey?.Dispose();
+        _workstationLock?.Dispose();
         _instance?.Dispose();
         base.OnExit(e);
     }

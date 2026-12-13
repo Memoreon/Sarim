@@ -169,17 +169,17 @@
     <Color x:Key="FeaturedTileLavenderSurfaceColor">#231A2E</Color>
     <SolidColorBrush x:Key="FeaturedTileLavenderSurfaceBrush" Color="#231A2E" />
 
-    <!-- Freeze PC accent icon (amber / gold) -->
-    <Color x:Key="FreezeAccentColor">#F5C438</Color>
-    <SolidColorBrush x:Key="FreezeAccentBrush" Color="#F5C438" />
+    <!-- Workstation Lock accent icon (amber / gold) -->
+    <Color x:Key="WorkstationLockAccentColor">#F5C438</Color>
+    <SolidColorBrush x:Key="WorkstationLockAccentBrush" Color="#F5C438" />
 
-    <!-- Freeze PC button tint, hover -->
-    <Color x:Key="FreezeTintHoverColor">#2A2312</Color>
-    <SolidColorBrush x:Key="FreezeTintHoverBrush" Color="#2A2312" />
+    <!-- Workstation Lock button tint, hover -->
+    <Color x:Key="WorkstationLockTintHoverColor">#2A2312</Color>
+    <SolidColorBrush x:Key="WorkstationLockTintHoverBrush" Color="#2A2312" />
 
-    <!-- Freeze PC button tint, pressed -->
-    <Color x:Key="FreezeTintPressedColor">#4A3D1A</Color>
-    <SolidColorBrush x:Key="FreezeTintPressedBrush" Color="#4A3D1A" />
+    <!-- Workstation Lock button tint, pressed -->
+    <Color x:Key="WorkstationLockTintPressedColor">#4A3D1A</Color>
+    <SolidColorBrush x:Key="WorkstationLockTintPressedBrush" Color="#4A3D1A" />
 
     <!-- Hero emblem badge (48x48), unlocked -->
     <Color x:Key="HeroEmblemSurfaceColor">#1B4535</Color>
@@ -207,9 +207,9 @@
     <SolidColorBrush x:Key="SarimCardBorderBrush" Color="#2A3548" />
     <SolidColorBrush x:Key="SarimSubtleFillBrush" Color="#1F2A37" />
 
-    <!-- Freeze PC button border, hover -->
-    <Color x:Key="FreezeHoverBorderColor">#F5C438</Color>
-    <SolidColorBrush x:Key="FreezeHoverBorderBrush" Color="#F5C438" />
+    <!-- Workstation Lock button border, hover -->
+    <Color x:Key="WorkstationLockHoverBorderColor">#F5C438</Color>
+    <SolidColorBrush x:Key="WorkstationLockHoverBorderBrush" Color="#F5C438" />
 
     <!-- Clickable card ("Kinds of lock") surface, hover -->
     <Color x:Key="LauncherCardHoverColor">#1D273B</Color>

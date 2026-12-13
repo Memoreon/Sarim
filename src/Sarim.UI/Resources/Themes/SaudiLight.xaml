@@ -169,17 +169,17 @@
     <Color x:Key="FeaturedTileLavenderSurfaceColor">#F5F0FA</Color>
     <SolidColorBrush x:Key="FeaturedTileLavenderSurfaceBrush" Color="#F5F0FA" />
 
-    <!-- Freeze PC accent icon (amber / gold) -->
-    <Color x:Key="FreezeAccentColor">#DC6803</Color>
-    <SolidColorBrush x:Key="FreezeAccentBrush" Color="#DC6803" />
+    <!-- Workstation Lock accent icon (amber / gold) -->
+    <Color x:Key="WorkstationLockAccentColor">#DC6803</Color>
+    <SolidColorBrush x:Key="WorkstationLockAccentBrush" Color="#DC6803" />
 
-    <!-- Freeze PC button tint, hover -->
-    <Color x:Key="FreezeTintHoverColor">#FEF3C7</Color>
-    <SolidColorBrush x:Key="FreezeTintHoverBrush" Color="#FEF3C7" />
+    <!-- Workstation Lock button tint, hover -->
+    <Color x:Key="WorkstationLockTintHoverColor">#FEF3C7</Color>
+    <SolidColorBrush x:Key="WorkstationLockTintHoverBrush" Color="#FEF3C7" />
 
-    <!-- Freeze PC button tint, pressed -->
-    <Color x:Key="FreezeTintPressedColor">#F8E39A</Color>
-    <SolidColorBrush x:Key="FreezeTintPressedBrush" Color="#F8E39A" />
+    <!-- Workstation Lock button tint, pressed -->
+    <Color x:Key="WorkstationLockTintPressedColor">#F8E39A</Color>
+    <SolidColorBrush x:Key="WorkstationLockTintPressedBrush" Color="#F8E39A" />
 
     <!-- Hero emblem badge (48x48), unlocked -->
     <Color x:Key="HeroEmblemSurfaceColor">#CFEBDB</Color>
@@ -207,9 +207,9 @@
     <SolidColorBrush x:Key="SarimCardBorderBrush" Color="#E5E7EB" />
     <SolidColorBrush x:Key="SarimSubtleFillBrush" Color="#F3F4F6" />
 
-    <!-- Freeze PC button border, hover -->
-    <Color x:Key="FreezeHoverBorderColor">#B47E00</Color>
-    <SolidColorBrush x:Key="FreezeHoverBorderBrush" Color="#B47E00" />
+    <!-- Workstation Lock button border, hover -->
+    <Color x:Key="WorkstationLockHoverBorderColor">#B47E00</Color>
+    <SolidColorBrush x:Key="WorkstationLockHoverBorderBrush" Color="#B47E00" />
 
     <!-- Clickable card ("Kinds of lock") surface, hover -->
     <Color x:Key="LauncherCardHoverColor">#F3F4F6</Color>

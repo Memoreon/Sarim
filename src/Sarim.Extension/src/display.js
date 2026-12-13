@@ -37,7 +37,7 @@ export function primaryLock(locks) {
   return enforcing.reduce((best, l) => ((l.remainingSeconds ?? -1) > (best.remainingSeconds ?? -1) ? l : best));
 }
 
-const CAPTIONS = ['timer', 'randomText', 'schedule', 'restart', 'frozenTurkey'];
+const CAPTIONS = ['timer', 'randomText', 'schedule', 'restart', 'workstationLock'];
 
 export function lockCaption(lock, lang = DEFAULT_LANG) {
   const type = CAPTIONS.includes(lock?.type) ? lock.type : 'default';

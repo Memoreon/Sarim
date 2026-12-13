@@ -13,7 +13,7 @@ public sealed record ActiveRuleSet(
     IReadOnlyList<string> TitleKeywords,
     IReadOnlyList<string> ExecutableNames,
     IReadOnlyList<string> ExecutablePaths,
-    bool FrozenTurkeyActive)
+    bool WorkstationLockActive)
 {
     public static ActiveRuleSet Empty { get; } = new([], [], [], [], [], [], [], false);
 
@@ -57,6 +57,6 @@ public static class ActiveRuleSetBuilder
             Collect(RuleType.TitleKeyword),
             Collect(RuleType.ExecutableName),
             Collect(RuleType.ExecutablePath),
-            FrozenTurkeyActive: enforcing.Any(l => l.Lock.Type == LockType.FrozenTurkey));
+            WorkstationLockActive: enforcing.Any(l => l.Lock.Type == LockType.WorkstationLock));
     }
 }

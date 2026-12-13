@@ -1,7 +1,7 @@
 ﻿# CLAUDE.md — Sarim (Windows Productivity & App/Web Blocker)
 
 ## 1. Project Overview & Tech Stack
-Build **Sarim**, a tamper-resistant Windows website, application, and PC lockout blocker modeled after Cold Turkey Blocker.
+Build **Sarim**, a tamper-resistant Windows website, application, and PC lockout blocker.
 - **Runtime & Language:** C# / .NET 10 LTS (`net10.0-windows`)
 - **Desktop UI:** WPF using `Wpf.Ui` (Lepoco WPF-UI Fluent Design theme) + System Tray integration
 - **Background Enforcement:** .NET Worker Service (`Microsoft.Extensions.Hosting.WindowsServices`) running as `LocalSystem`
@@ -50,9 +50,9 @@ Sarim.sln
 3. **Browser Anti-Bypass Watchdog:**
    * During any active web block, if `chrome.exe`, `msedge.exe`, or `brave.exe` is running and no valid extension heartbeat has been received within **6 seconds**, `Sarim.Service` terminates that browser process (prevents disabling the extension or opening Incognito without extension permission).
 
-4. **Application & Full-PC ("Frozen Turkey") Blocking:**
+4. **Application & Full-PC ("Workstation Lock") Blocking:**
    * Scan running processes every 1 second; terminate processes matching active blocklists (by executable name or normalized file path).
-   * "Frozen Turkey" mode locks the workstation (`LockWorkStation` Win32 API) and blocks interactive desktop apps for a scheduled or countdown duration.
+   * "Workstation Lock" mode locks the workstation (`LockWorkStation` Win32 API) and blocks interactive desktop apps for a scheduled or countdown duration.
 
 5. **Lock Modes (Strict Enforcement):**
    * **Unlocked:** User can edit/stop blocks freely.

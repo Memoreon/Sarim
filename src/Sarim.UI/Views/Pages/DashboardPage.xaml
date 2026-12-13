@@ -294,11 +294,11 @@
                             <!-- Bisht gold / amber, so it reads apart from the emerald focus-session card. -->
                             <Border Style="{StaticResource FeaturedTile}" Background="{DynamicResource FeaturedTileGoldSurfaceBrush}"
                                     BorderBrush="{DynamicResource HeritageGoldBrush}" BorderThickness="1">
-                                <ui:SymbolIcon Style="{StaticResource FeaturedTileIcon}" Foreground="{DynamicResource FreezeAccentBrush}" Symbol="WeatherSnowflake24" />
+                                <ui:SymbolIcon Style="{StaticResource FeaturedTileIcon}" Foreground="{DynamicResource WorkstationLockAccentBrush}" Symbol="WeatherSnowflake24" />
                             </Border>
-                            <TextBlock Margin="12,0,0,0" VerticalAlignment="Center" Style="{StaticResource CardTitle}" Text="{DynamicResource Dash.FreezeTitle}" />
+                            <TextBlock Margin="12,0,0,0" VerticalAlignment="Center" Style="{StaticResource CardTitle}" Text="{DynamicResource Dash.WorkstationLockTitle}" />
                         </StackPanel>
-                        <TextBlock Margin="0,8,0,12" Style="{StaticResource SecondaryText}" Text="{DynamicResource Dash.FreezeBody}" />
+                        <TextBlock Margin="0,8,0,12" Style="{StaticResource SecondaryText}" Text="{DynamicResource Dash.WorkstationLockBody}" />
                         <ui:Button
                             MinWidth="132"
                             Padding="16,8"
@@ -307,11 +307,11 @@
                             BorderBrush="{DynamicResource HeritageGoldBrush}"
                             BorderThickness="1"
                             Foreground="{DynamicResource HeritageGoldBadgeTextBrush}"
-                            MouseOverBackground="{DynamicResource FreezeTintHoverBrush}"
-                            MouseOverBorderBrush="{DynamicResource FreezeHoverBorderBrush}"
-                            PressedBackground="{DynamicResource FreezeTintPressedBrush}"
-                            Command="{Binding StartFrozenTurkeyCommand}"
-                            Content="{DynamicResource Dash.FreezeButton}"
+                            MouseOverBackground="{DynamicResource WorkstationLockTintHoverBrush}"
+                            MouseOverBorderBrush="{DynamicResource WorkstationLockHoverBorderBrush}"
+                            PressedBackground="{DynamicResource WorkstationLockTintPressedBrush}"
+                            Command="{Binding StartWorkstationLockCommand}"
+                            Content="{DynamicResource Dash.WorkstationLockButton}"
                             Icon="{ui:SymbolIcon LockClosed24}" />
                     </StackPanel>
                 </Border>

@@ -44,7 +44,7 @@ test('lock captions describe when the block can end', () => {
   assert.match(lockCaption({ type: 'restart' }, 'en'), /restart/i);
   assert.match(lockCaption({ type: 'randomText' }, 'en'), /unlock text/i);
   assert.match(lockCaption({ type: 'schedule' }, 'en'), /schedule/i);
-  assert.match(lockCaption({ type: 'frozenTurkey' }, 'en'), /computer/i);
+  assert.match(lockCaption({ type: 'workstationLock' }, 'en'), /computer/i);
   assert.match(lockCaption({ type: 'timer' }), /قفلك المؤقّت/);
   assert.match(lockCaption({ type: 'restart' }, 'ar'), /تعيد تشغيل/);
   assert.match(lockCaption({ type: 'mystery' }, 'ar'), /متبقٍ/);

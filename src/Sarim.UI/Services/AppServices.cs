@@ -10,7 +10,7 @@ public sealed class AppServices(
     ActiveLocksModel locks,
     UiSettingsStore uiSettings,
     UiFeedback feedback,
-    FrozenTurkeySessionLocker frozenTurkey)
+    WorkstationSessionLocker workstationLock)
 {
     public ServiceClient Client { get; } = client;
     public StatusMonitor Monitor { get; } = monitor;
@@ -18,7 +18,7 @@ public sealed class AppServices(
     public ActiveLocksModel Locks { get; } = locks;
     public UiSettingsStore UiSettings { get; } = uiSettings;
     public UiFeedback Feedback { get; } = feedback;
-    public FrozenTurkeySessionLocker FrozenTurkey { get; } = frozenTurkey;
+    public WorkstationSessionLocker WorkstationLock { get; } = workstationLock;
 
     /// <summary>Reload blocklists/schedules and status after a change; failures surface on the next poll.</summary>
     public async Task RefreshAllAsync()

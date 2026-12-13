@@ -8,7 +8,7 @@ public enum LockType
     Schedule,
     RandomText,
     Restart,
-    FrozenTurkey,
+    WorkstationLock,
 }
 
 public enum LockStatus
@@ -31,7 +31,7 @@ public sealed record LockRecord
     public LockStatus Status { get; init; } = LockStatus.Active;
     public DateTimeOffset? EndedUtc { get; init; }
 
-    /// <summary>Tamper-resistant countdown for Timer, Frozen Turkey and timed Random-Text locks.</summary>
+    /// <summary>Tamper-resistant countdown for Timer, Workstation Lock and timed Random-Text locks.</summary>
     public LockTimeline? Timeline { get; init; }
 
     /// <summary>Boot session the lock was created in (Restart locks).</summary>

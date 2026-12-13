@@ -33,14 +33,14 @@ public sealed partial class LockItemViewModel(long id) : ObservableObject
         RemainingSeconds = summary.RemainingSeconds;
         OnPropertyChanged(nameof(CanRemove));
 
-        var target = summary.Type == LockType.FrozenTurkey ? L.T("Lock.WholePc") : L.Name(data.BlockListName(summary.BlockListId));
+        var target = summary.Type == LockType.WorkstationLock ? L.T("Lock.WholePc") : L.Name(data.BlockListName(summary.BlockListId));
         (Title, Icon) = summary.Type switch
         {
             LockType.Timer => (L.F("Lock.TitleTimer", target), SymbolRegular.Timer24),
             LockType.RandomText => (L.F("Lock.TitleRandom", target), SymbolRegular.Keyboard24),
             LockType.Restart => (L.F("Lock.TitleRestart", target), SymbolRegular.ArrowClockwise24),
             LockType.Schedule => (L.F("Lock.TitleSchedule", L.Name(data.ScheduleName(summary.ScheduleId))), SymbolRegular.CalendarLtr24),
-            LockType.FrozenTurkey => (L.T("Lock.TitleFrozen"), SymbolRegular.WeatherSnowflake24),
+            LockType.WorkstationLock => (L.T("Lock.TitleWorkstation"), SymbolRegular.WeatherSnowflake24),
             _ => (target, SymbolRegular.LockClosed24),
         };
 

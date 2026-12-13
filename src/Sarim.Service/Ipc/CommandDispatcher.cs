@@ -193,8 +193,8 @@ public sealed class CommandDispatcher(BlockListRepository blockLists, ScheduleRe
             case LockType.Timer:
                 lck = LockEngine.CreateTimer(RequireDuration(req), req.BlockListId, clock);
                 break;
-            case LockType.FrozenTurkey:
-                lck = LockEngine.CreateFrozenTurkey(RequireDuration(req), clock);
+            case LockType.WorkstationLock:
+                lck = LockEngine.CreateWorkstationLock(RequireDuration(req), clock);
                 break;
             case LockType.Restart:
                 lck = LockEngine.CreateRestart(req.BlockListId, clock);

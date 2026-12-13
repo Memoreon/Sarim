@@ -77,7 +77,7 @@
     <sys:String x:Key="Dash.HeroIdle">لا يوجد حجب ولا قفل الآن.</sys:String>
     <sys:String x:Key="Dash.HeroUnlocked">غير مقفل</sys:String>
     <sys:String x:Key="Dash.HeroUnlockedDetail">يمكنك تعديل أي قائمة حجب أو إيقافها. ابدأ جلسة تركيز أو فعّل القفل الصارم حين تريد الالتزام.</sys:String>
-    <sys:String x:Key="Dash.SubjectFrozen">تجميد الجهاز مُفعّل، وسيبقى جهازك مقفلًا</sys:String>
+    <sys:String x:Key="Dash.SubjectWorkstation">قفل الجهاز الكامل مُفعّل، وسيبقى جهازك مقفلًا</sys:String>
     <sys:String x:Key="Dash.SubjectAll">جميع قوائم الحجب مقفلة</sys:String>
     <sys:String x:Key="Dash.SubjectList">قائمة «{0}» مقفلة</sys:String>
     <sys:String x:Key="Dash.HeroLineFor">{0} · الوقت المتبقي</sys:String>
@@ -116,9 +116,9 @@
     <sys:String x:Key="Dash.SessionMinutesA11y">مدة الجلسة بالدقائق</sys:String>
     <sys:String x:Key="Dash.SessionNoLists">أنشئ قائمة حجب أولًا لتبدأ جلسة تركيز.</sys:String>
     <sys:String x:Key="Dash.StartSession">بدء التركيز</sys:String>
-    <sys:String x:Key="Dash.FreezeTitle">تجميد الجهاز</sys:String>
-    <sys:String x:Key="Dash.FreezeBody">اقفل الجهاز بالكامل لفترة. يُقفل من جديد كلما سجّلت الدخول حتى ينتهي الوقت.</sys:String>
-    <sys:String x:Key="Dash.FreezeButton">اقفل جهازي…</sys:String>
+    <sys:String x:Key="Dash.WorkstationLockTitle">قفل الجهاز الكامل</sys:String>
+    <sys:String x:Key="Dash.WorkstationLockBody">اقفل الجهاز بالكامل لفترة. يُقفل من جديد كلما سجّلت الدخول حتى ينتهي الوقت.</sys:String>
+    <sys:String x:Key="Dash.WorkstationLockButton">اقفل جهازي…</sys:String>
     <sys:String x:Key="Dash.ActiveLocks">الأقفال النشطة</sys:String>
     <sys:String x:Key="Dash.NoLocks">لا توجد أقفال الآن. فعّل القفل الصارم على قائمة حجب حين تريد الالتزام بها.</sys:String>
     <sys:String x:Key="Dash.SessionDoneTitle">انتهت جلسة التركيز</sys:String>
@@ -126,12 +126,12 @@
     <sys:String x:Key="Dash.SessionConfirmTitle">بدء جلسة تركيز؟</sys:String>
     <sys:String x:Key="Dash.SessionConfirmBody">ستُحجب قائمة «{0}» وتُقفل لمدة {1}، ولا يمكن إيقافها قبل انتهائها.</sys:String>
     <sys:String x:Key="Dash.SessionStarted">بدأت جلسة التركيز</sys:String>
-    <sys:String x:Key="Dash.FreezeDialogTitle">تجميد الجهاز؟</sys:String>
-    <sys:String x:Key="Dash.FreezeDialogBody">سيُقفل جهازك فورًا، ويُقفل مجددًا في كل مرة تسجّل فيها الدخول حتى ينتهي الوقت. لا توجد طريقة لإنهائه مبكرًا.</sys:String>
-    <sys:String x:Key="Dash.FreezeDevTitle">وضع المطوّر</sys:String>
-    <sys:String x:Key="Dash.FreezeDevBody">سيُسجَّل القفل، لكن هذا الإصدار لن يقفل الشاشة (إصدار تصحيح أو وجود الملف &#x202A;DEV_BYPASS.flag&#x202C;).</sys:String>
-    <sys:String x:Key="Dash.FreezeConfirm">اقفل جهازي</sys:String>
-    <sys:String x:Key="Dash.FreezeStarted">بدأ تجميد الجهاز</sys:String>
+    <sys:String x:Key="Dash.WorkstationLockDialogTitle">تفعيل قفل الجهاز الكامل؟</sys:String>
+    <sys:String x:Key="Dash.WorkstationLockDialogBody">سيُقفل جهازك فورًا، ويُقفل مجددًا في كل مرة تسجّل فيها الدخول حتى ينتهي الوقت. لا توجد طريقة لإنهائه مبكرًا.</sys:String>
+    <sys:String x:Key="Dash.WorkstationLockDevTitle">وضع المطوّر</sys:String>
+    <sys:String x:Key="Dash.WorkstationLockDevBody">سيُسجَّل القفل، لكن هذا الإصدار لن يقفل الشاشة (إصدار تصحيح أو وجود الملف &#x202A;DEV_BYPASS.flag&#x202C;).</sys:String>
+    <sys:String x:Key="Dash.WorkstationLockConfirm">اقفل جهازي</sys:String>
+    <sys:String x:Key="Dash.WorkstationLockStarted">بدأ قفل الجهاز الكامل</sys:String>
 
     <!-- صفوف الأقفال -->
     <sys:String x:Key="Lock.WholePc">الجهاز بالكامل</sys:String>
@@ -139,7 +139,7 @@
     <sys:String x:Key="Lock.TitleRandom">«{0}» — قفل بنص عشوائي</sys:String>
     <sys:String x:Key="Lock.TitleRestart">«{0}» — مقفلة حتى إعادة التشغيل</sys:String>
     <sys:String x:Key="Lock.TitleSchedule">«{0}» — قفل جدول زمني</sys:String>
-    <sys:String x:Key="Lock.TitleFrozen">تجميد الجهاز: الجهاز بالكامل</sys:String>
+    <sys:String x:Key="Lock.TitleWorkstation">قفل الجهاز الكامل: الجهاز بالكامل</sys:String>
     <sys:String x:Key="Lock.DetailScheduleWaiting">بانتظار فترة الحجب المجدولة التالية، ويمكنك إزالته حتى ذلك الحين.</sys:String>
     <sys:String x:Key="Lock.DetailScheduleActive">محمي طوال فترة الحجب الحالية، والمتبقي {0}.</sys:String>
     <sys:String x:Key="Lock.DetailRestart">ينتهي عند إعادة تشغيل Windows في المرة القادمة.</sys:String>
@@ -370,7 +370,7 @@
     <sys:String x:Key="Set.ThemeSystem">تلقائي حسب النظام</sys:String>
     <sys:String x:Key="Set.Startup">بدء التشغيل</sys:String>
     <sys:String x:Key="Set.LaunchTitle">تشغيل صَارِم عند تسجيل الدخول</sys:String>
-    <sys:String x:Key="Set.LaunchBody">يفتح في شريط المهام بجانب الساعة، وهو مطلوب ليعيد «تجميد الجهاز» قفل الشاشة.</sys:String>
+    <sys:String x:Key="Set.LaunchBody">يفتح في شريط المهام بجانب الساعة، وهو مطلوب ليعيد «قفل الجهاز الكامل» قفل الشاشة.</sys:String>
     <sys:String x:Key="Set.LaunchA11y">التشغيل عند تسجيل الدخول</sys:String>
     <sys:String x:Key="Set.TrayTitle">الفتح في شريط المهام</sys:String>
     <sys:String x:Key="Set.TrayBody">يبدأ دون إظهار هذه النافذة. إغلاق النافذة يُبقي صَارِم يعمل في شريط المهام دائمًا.</sys:String>

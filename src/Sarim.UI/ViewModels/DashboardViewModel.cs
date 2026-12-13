@@ -13,7 +13,7 @@ namespace Sarim.UI.ViewModels;
 
 public sealed partial class DashboardViewModel : ObservableObject
 {
-    private static readonly int[] FrozenTurkeyPresets = [15, 30, 60, 120];
+    private static readonly int[] WorkstationLockPresets = [15, 30, 60, 120];
     private readonly AppServices _app;
     private long? _pomodoroLockId;
 
@@ -83,7 +83,7 @@ public sealed partial class DashboardViewModel : ObservableObject
         var status = _app.Monitor.Status;
         IsConnected = status is not null;
         StartPomodoroCommand.NotifyCanExecuteChanged();
-        StartFrozenTurkeyCommand.NotifyCanExecuteChanged();
+        StartWorkstationLockCommand.NotifyCanExecuteChanged();
         OnPropertyChanged(nameof(HasLocks));
         State = SessionStates.From(_app.Monitor);
         StateLabel = L.T(State.LabelKey());
@@ -113,7 +113,7 @@ public sealed partial class DashboardViewModel : ObservableObject
         }
         else
         {
-            var subject = longest.Type == LockType.FrozenTurkey ? L.T("Dash.SubjectFrozen")
+            var subject = longest.Type == LockType.WorkstationLock ? L.T("Dash.SubjectWorkstation")
                 : longest.BlockListId is null ? L.T("Dash.SubjectAll")
                 : L.F("Dash.SubjectList", L.Name(_app.Data.BlockListName(longest.BlockListId)));
             HeroLine = L.F(longest.RemainingSeconds is null ? "Dash.HeroLineEnd" : "Dash.HeroLineFor", subject);
@@ -163,10 +163,10 @@ public sealed partial class DashboardViewModel : ObservableObject
         }, L.T("Dash.SessionStarted"));
     }
 
-    private bool CanStartFrozenTurkey() => IsConnected;
+    private bool CanStartWorkstationLock() => IsConnected;
 
-    [RelayCommand(CanExecute = nameof(CanStartFrozenTurkey))]
-    private async Task StartFrozenTurkeyAsync()
+    [RelayCommand(CanExecute = nameof(CanStartWorkstationLock))]
+    private async Task StartWorkstationLockAsync()
     {
         var minutes = new NumberBox
         {
@@ -175,7 +175,7 @@ public sealed partial class DashboardViewModel : ObservableObject
         };
         NumberSubstitution.SetSubstitution(minutes, NumberSubstitutionMethod.European);
         var presets = new WrapPanel { Margin = new Thickness(0, 10, 0, 0) };
-        foreach (var preset in FrozenTurkeyPresets)
+        foreach (var preset in WorkstationLockPresets)
         {
             var button = new Wpf.Ui.Controls.Button
             {
@@ -187,13 +187,13 @@ public sealed partial class DashboardViewModel : ObservableObject
             presets.Children.Add(button);
         }
 
-        var canLock = _app.FrozenTurkey.CanLockWorkstation || !_app.Monitor.IsConnected;
+        var canLock = _app.WorkstationLock.CanLockWorkstation || !_app.Monitor.IsConnected;
         var body = new StackPanel { MaxWidth = 480 };
         body.Children.Add(new System.Windows.Controls.TextBlock
         {
             TextWrapping = TextWrapping.Wrap,
             LineHeight = 25,
-            Text = L.T("Dash.FreezeDialogBody"),
+            Text = L.T("Dash.WorkstationLockDialogBody"),
         });
         body.Children.Add(new System.Windows.Controls.TextBlock { Text = L.T("Dash.Minutes"), Margin = new Thickness(0, 16, 0, 6) });
         body.Children.Add(minutes);
@@ -202,15 +202,15 @@ public sealed partial class DashboardViewModel : ObservableObject
             body.Children.Add(new InfoBar
             {
                 IsOpen = true, IsClosable = false, Severity = InfoBarSeverity.Informational, Margin = new Thickness(0, 16, 0, 0),
-                Title = L.T("Dash.FreezeDevTitle"),
-                Message = L.T("Dash.FreezeDevBody"),
+                Title = L.T("Dash.WorkstationLockDevTitle"),
+                Message = L.T("Dash.WorkstationLockDevBody"),
             });
 
         var dialog = new ContentDialog
         {
-            Title = L.T("Dash.FreezeDialogTitle"),
+            Title = L.T("Dash.WorkstationLockDialogTitle"),
             Content = body,
-            PrimaryButtonText = L.T("Dash.FreezeConfirm"),
+            PrimaryButtonText = L.T("Dash.WorkstationLockConfirm"),
             CloseButtonText = L.T("Common.Cancel"),
             FlowDirection = LocalizationService.Instance.FlowDirection,
             PrimaryButtonAppearance = ControlAppearance.Danger,
@@ -220,8 +220,8 @@ public sealed partial class DashboardViewModel : ObservableObject
 
         await _app.Feedback.TryAsync(async () =>
         {
-            await _app.Client.CreateLockAsync(new CreateLockRequest(LockType.FrozenTurkey, DurationSeconds: Math.Round(value) * 60));
+            await _app.Client.CreateLockAsync(new CreateLockRequest(LockType.WorkstationLock, DurationSeconds: Math.Round(value) * 60));
             await _app.RefreshAllAsync();
-        }, L.T("Dash.FreezeStarted"));
+        }, L.T("Dash.WorkstationLockStarted"));
     }
 }

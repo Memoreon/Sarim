@@ -66,7 +66,7 @@ const ar = {
   'caption.randomText': 'متبقٍ على هذا القفل، ما لم تكتب رمز الفتح في تطبيق صَارِم',
   'caption.schedule': 'حتى تنتهي فترة هذا الجدول',
   'caption.restart': 'يستمر هذا الحجب حتى تعيد تشغيل جهازك.',
-  'caption.frozenTurkey': 'حتى يُفتح قفل جهازك',
+  'caption.workstationLock': 'حتى يُفتح قفل جهازك',
   'caption.default': 'متبقٍ على هذا الحجب',
   'remaining': 'الوقت المتبقي',
 
@@ -141,7 +141,7 @@ const en = {
   'caption.randomText': 'left on this lock, unless you type the unlock text in the Sarim app',
   'caption.schedule': 'until this schedule window ends',
   'caption.restart': 'This block lasts until you restart your computer.',
-  'caption.frozenTurkey': 'until your computer unlocks',
+  'caption.workstationLock': 'until your computer unlocks',
   'caption.default': 'left on this block',
   'remaining': 'Time remaining',
 
