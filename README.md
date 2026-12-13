@@ -1,9 +1,3 @@
-<div align="center">
-
-**English** | [العربية](README.ar.md)
-
-</div>
-
 # صَارِم — Sarim
 
 **Sarim** (Arabic for "strict, resolute") is a tamper-resistant website, app and full-PC blocker for Windows 11.
