@@ -82,6 +82,9 @@ UsePreviousAppDir=no
 DisableDirPage=yes
 DisableProgramGroupPage=yes
 DisableWelcomePage=no
+; Interactive installs must accept the license before installing; /SILENT and /VERYSILENT skip the page
+; (Inno Setup treats it as accepted), so winget and scripted installs are unaffected.
+LicenseFile=..\LICENSE
 
 PrivilegesRequired=admin
 ; Setup itself is a 32-bit program; in 64-bit install mode Exec() disables WOW64 file system redirection, so
