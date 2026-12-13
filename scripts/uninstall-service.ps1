@@ -96,9 +96,20 @@ function Get-ServiceOrNull([string]$Name) { Get-Service -Name $Name -ErrorAction
 # ---------------------------------------------------------------- lock detection
 function Get-LockStateFromService {
     # Same framing as Sarim.Core.Ipc.PipeFraming: 4-byte little-endian length + UTF-8 JSON.
-    $pipe = New-Object System.IO.Pipes.NamedPipeClientStream('.', $PipeName, [System.IO.Pipes.PipeDirection]::InOut)
+    # Anonymous impersonation: a process squatting the pipe name cannot impersonate this elevated token.
+    $pipe = New-Object System.IO.Pipes.NamedPipeClientStream('.', $PipeName, [System.IO.Pipes.PipeDirection]::InOut,
+        [System.IO.Pipes.PipeOptions]::None, [System.Security.Principal.TokenImpersonationLevel]::Anonymous)
     try {
         $pipe.Connect(2000)
+
+        # Only the real service (LocalSystem) or an admin can own the pipe. A standard user could create the name while
+        # the service is stopped and answer "not locked"; fail closed instead of trusting it.
+        $owner = $null
+        try { $owner = $pipe.GetAccessControl().GetOwner([Security.Principal.SecurityIdentifier]).Value } catch { $owner = $null }
+        if ($owner -ne 'S-1-5-18' -and $owner -ne 'S-1-5-32-544') {
+            return [pscustomobject]@{ Source = 'service'; Locked = $true; Detail = "pipe $PipeName is owned by untrusted account '$owner'; treating as locked" }
+        }
+
         $body = [Text.Encoding]::UTF8.GetBytes((@{ command = 'status.get'; requestId = [Guid]::NewGuid().ToString() } | ConvertTo-Json -Compress))
         $pipe.Write([BitConverter]::GetBytes([int]$body.Length), 0, 4)
         $pipe.Write($body, 0, $body.Length)

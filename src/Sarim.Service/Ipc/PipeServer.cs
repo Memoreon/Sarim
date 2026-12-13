@@ -12,23 +12,73 @@ namespace Sarim.Service.Ipc;
 /// The pipe ACL lets Authenticated Users read/write (connect) but not create instances, denies network access and
 /// gives full control only to SYSTEM, Administrators and the creating identity. Lock state is enforced per command
 /// in <see cref="CommandDispatcher"/>, never by the ACL, so no client can cancel, shorten or bypass a strict lock.
+/// <para>
+/// Squatting: the first instance is created with <see cref="PipeOptions.FirstPipeInstance"/>, so if another process
+/// already owns the name the service refuses to add instances behind it (clients would otherwise be split between the
+/// impostor and the real service) and keeps retrying until the name is free. Clients also check the pipe owner.
+/// </para>
+/// <para>
+/// Exhaustion: each connection carries one request and is dropped after <see cref="IdleClientTimeout"/> if it sends
+/// nothing, and the pool has <see cref="MaxInstances"/> instances, so idle connections cannot starve the UI or uninstaller.
+/// </para>
 /// </summary>
 public sealed class PipeServer(string pipeName, IIpcRequestHandler handler, ILogger<PipeServer> logger) : BackgroundService
 {
-    public const int MaxInstances = 4;
-    private static readonly TimeSpan IdleClientTimeout = TimeSpan.FromSeconds(30);
+    public const int MaxInstances = 16;
+    public static readonly TimeSpan IdleClientTimeout = TimeSpan.FromSeconds(5);
+    private static readonly TimeSpan FirstInstanceRetryDelay = TimeSpan.FromSeconds(1);
 
-    protected override Task ExecuteAsync(CancellationToken stoppingToken) =>
-        Task.WhenAll(Enumerable.Range(0, MaxInstances).Select(_ => Task.Run(() => ListenLoopAsync(stoppingToken), stoppingToken)));
+    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    {
+        var first = await CreateFirstInstanceAsync(stoppingToken);
+        if (first is null)
+            return; // stopping
 
-    private async Task ListenLoopAsync(CancellationToken ct)
+        var loops = Enumerable.Range(0, MaxInstances)
+            .Select(i => Task.Run(() => ListenLoopAsync(i == 0 ? first : null, stoppingToken), stoppingToken))
+            .ToArray();
+        await Task.WhenAll(loops);
+    }
+
+    /// <summary>
+    /// Creates the instance that claims the pipe name. Fails while any other process holds an instance of that name,
+    /// so a squatter that started first cannot end up sharing the name with the genuine service.
+    /// </summary>
+    private async Task<NamedPipeServerStream?> CreateFirstInstanceAsync(CancellationToken ct)
+    {
+        var warned = false;
+        while (!ct.IsCancellationRequested)
+        {
+            try
+            {
+                return CreateServerStream(PipeOptions.FirstPipeInstance);
+            }
+            catch (Exception ex) when (ex is UnauthorizedAccessException or IOException)
+            {
+                if (!warned)
+                {
+                    logger.LogCritical(ex, "Pipe {Pipe} already exists in another process (possible squatting); IPC is offline until it is released.", pipeName);
+                    warned = true;
+                }
+            }
+            catch (Exception ex)
+            {
+                logger.LogError(ex, "Could not create first pipe instance {Pipe}; retrying.", pipeName);
+            }
+            await DelayQuietly(FirstInstanceRetryDelay, ct);
+        }
+        return null;
+    }
+
+    private async Task ListenLoopAsync(NamedPipeServerStream? initial, CancellationToken ct)
     {
         while (!ct.IsCancellationRequested)
         {
             NamedPipeServerStream server;
             try
             {
-                server = CreateServerStream();
+                server = initial ?? CreateServerStream(PipeOptions.None);
+                initial = null;
             }
             catch (Exception ex)
             {
@@ -62,23 +112,21 @@ public sealed class PipeServer(string pipeName, IIpcRequestHandler handler, ILog
         }
     }
 
+    /// <summary>Serves exactly one request, then the caller disconnects and recycles the instance.</summary>
     private async Task ServeClientAsync(NamedPipeServerStream pipe, CancellationToken ct)
     {
-        while (pipe.IsConnected)
-        {
-            using var idle = CancellationTokenSource.CreateLinkedTokenSource(ct);
-            idle.CancelAfter(IdleClientTimeout);
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        deadline.CancelAfter(IdleClientTimeout);
 
-            var request = await PipeFraming.ReadAsync<IpcRequest>(pipe, idle.Token);
-            if (request is null)
-                return;
+        var request = await PipeFraming.ReadAsync<IpcRequest>(pipe, deadline.Token);
+        if (request is null)
+            return;
 
-            var response = await handler.HandleAsync(request, ct);
-            await PipeFraming.WriteAsync(pipe, response, ct);
-        }
+        var response = await handler.HandleAsync(request, ct);
+        await PipeFraming.WriteAsync(pipe, response, deadline.Token);
     }
 
-    private NamedPipeServerStream CreateServerStream()
+    private NamedPipeServerStream CreateServerStream(PipeOptions extraOptions)
     {
         var security = new PipeSecurity();
         var self = WindowsIdentity.GetCurrent().User!;
@@ -89,7 +137,7 @@ public sealed class PipeServer(string pipeName, IIpcRequestHandler handler, ILog
         security.AddAccessRule(new PipeAccessRule(new SecurityIdentifier(WellKnownSidType.NetworkSid, null), PipeAccessRights.FullControl, AccessControlType.Deny));
 
         return NamedPipeServerStreamAcl.Create(pipeName, PipeDirection.InOut, MaxInstances, PipeTransmissionMode.Byte,
-            PipeOptions.Asynchronous, inBufferSize: 0, outBufferSize: 0, security);
+            PipeOptions.Asynchronous | extraOptions, inBufferSize: 0, outBufferSize: 0, security);
     }
 
     private static async Task DelayQuietly(TimeSpan delay, CancellationToken ct)

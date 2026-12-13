@@ -92,6 +92,23 @@ public class InputHardeningTests
         Assert.Equal("Social", InputLimits.RequireDisplayName("  Social  ", "Blocklist"));
     }
 
+    [Theory]
+    [InlineData("\u202A")] // LRE
+    [InlineData("\u202B")] // RLE
+    [InlineData("\u202C")] // PDF
+    [InlineData("\u202D")] // LRO
+    [InlineData("\u202E")] // RLO
+    [InlineData("\u2066")] // LRI
+    [InlineData("\u2067")] // RLI
+    [InlineData("\u2068")] // FSI
+    [InlineData("\u2069")] // PDI
+    public void Display_names_reject_bidi_embedding_and_override_controls(string control)
+    {
+        // e.g. "Work\u202Egnp.exe" renders reversed and can disguise what a list or schedule really is.
+        Assert.Throws<ArgumentException>(() => InputLimits.RequireDisplayName("Work" + control + "gnp.exe", "Blocklist"));
+        Assert.True(InputLimits.HasBidiControlCharacters("a" + control));
+    }
+
     [Fact]
     public void Arabic_display_names_are_accepted() =>
         Assert.Equal("التواصل الاجتماعي", InputLimits.RequireDisplayName("التواصل الاجتماعي", "Blocklist"));

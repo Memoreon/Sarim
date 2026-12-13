@@ -145,6 +145,21 @@ public class CommandDispatcherTests : DatabaseTestBase
         Assert.Equal(IpcErrorCodes.InvalidRequest, response.ErrorCode);
     }
 
+    [Theory]
+    [InlineData(1e20)]
+    [InlineData(double.MaxValue)]
+    [InlineData(366 * 86400.0 + 1)]
+    [InlineData(-1)]
+    public async Task Out_of_range_lock_duration_is_invalid_not_an_internal_error(double seconds)
+    {
+        // TimeSpan.FromSeconds(1e20) throws OverflowException; it must be rejected before conversion.
+        // (NaN/Infinity cannot arrive: the IPC JSON options reject named floating-point literals.)
+        var response = await Send(IpcCommands.CreateLock, new CreateLockRequest(LockType.Timer, null, DurationSeconds: seconds));
+
+        Assert.False(response.Success);
+        Assert.Equal(IpcErrorCodes.InvalidRequest, response.ErrorCode);
+    }
+
     [Fact]
     public async Task Correct_random_text_unlocks_and_list_becomes_editable()
     {

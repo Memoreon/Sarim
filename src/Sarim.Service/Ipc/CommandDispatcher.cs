@@ -300,13 +300,13 @@ public sealed class CommandDispatcher(BlockListRepository blockLists, ScheduleRe
 
     private static TimeSpan RequireDuration(CreateLockRequest req)
     {
-        if (req.DurationSeconds is not { } seconds || !double.IsFinite(seconds) || seconds <= 0)
+        if (req.DurationSeconds is not { } seconds || double.IsNaN(seconds) || double.IsInfinity(seconds) || seconds <= 0)
             throw new ArgumentException("A positive DurationSeconds is required.");
 
-        var duration = TimeSpan.FromSeconds(seconds);
-        if (duration > MaxLockDuration)
+        // Bound-check the raw double first: TimeSpan.FromSeconds(1e20) throws OverflowException (an internal error).
+        if (seconds > MaxLockDuration.TotalSeconds)
             throw new ArgumentException($"Locks cannot be longer than {MaxLockDuration.TotalDays} days.");
-        return duration;
+        return TimeSpan.FromSeconds(seconds);
     }
 
     private static T Payload<T>(IpcRequest request) =>

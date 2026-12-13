@@ -28,7 +28,9 @@ public sealed class SarimPipeClient(
     /// <exception cref="UnauthorizedAccessException">The pipe is not owned by a trusted account.</exception>
     public async Task<IpcResponse> SendAsync(IpcRequest request, CancellationToken cancellationToken)
     {
-        await using var pipe = new NamedPipeClientStream(".", pipeName, PipeDirection.InOut, PipeOptions.Asynchronous);
+        // Anonymous: even if a squatter answers before the owner check below, it cannot impersonate the caller's token.
+        await using var pipe = new NamedPipeClientStream(".", pipeName, PipeDirection.InOut, PipeOptions.Asynchronous,
+            TokenImpersonationLevel.Anonymous);
         await pipe.ConnectAsync(_connectTimeout, cancellationToken).ConfigureAwait(false);
 
         if (isTrustedServerOwner is not null && !isTrustedServerOwner(GetOwner(pipe)))
