@@ -27,6 +27,15 @@ Sarim.sln
     └── install-service.ps1       # Admin script to install/uninstall the Windows Service & Guardian
 ```
 
+**Key files (so you don't need to survey the repo):**
+- IPC contracts & DTOs: `src/Sarim.Core/Ipc/IpcContracts.cs` (+ `ServiceStatusExtensions.cs`); service dispatch: `src/Sarim.Service/Ipc/CommandDispatcher.cs`; DI wiring: `src/Sarim.Service/ServiceSetup.cs`
+- BiDi name isolation: `src/Sarim.Core/Globalization/BidiText.cs` (UI calls `L.Name()` in `src/Sarim.UI/Services/LocalizationService.cs`)
+- Theme: `src/Sarim.UI/Resources/Themes/SaudiLight.xaml` / `SaudiDark.xaml` (keep key-identical), `src/Sarim.UI/Theme/Styles.xaml`, `Theme/SaudiTheme.cs`
+- Strings: `src/Sarim.UI/Resources/Localization/Strings.ar-SA.xaml` / `Strings.en-US.xaml`
+- Dialogs/toasts: `src/Sarim.UI/Services/UiFeedback.cs`; pages in `src/Sarim.UI/Views/Pages/`, wizard/unlock/picker in `Views/Dialogs/`
+- Installer: `installer/Sarim.iss`, `scripts/build-installer.ps1` → `artifacts/Sarim-Setup-<ver>.exe` (never run on the dev host; test in Windows Sandbox); `scripts/uninstall-service.ps1`
+- Extension tests: `tests/Sarim.Extension.Tests` (node unit + Playwright e2e)
+
 ## 3. Core Enforcement Mechanisms
 
 1. **Domain Blocking (`hosts` + DoH Policy):**
