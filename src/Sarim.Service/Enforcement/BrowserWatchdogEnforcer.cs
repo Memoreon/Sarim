@@ -7,7 +7,7 @@ using Sarim.Service.Infrastructure;
 namespace Sarim.Service.Enforcement;
 
 /// <summary>
-/// Terminates Chrome/Edge/Brave/Firefox when a web block is active and the Sarim extension in that browser has
+/// Terminates Chrome/Edge/Brave when a web block is active and the Sarim extension in that browser has
 /// not sent a heartbeat within the timeout. Strict enforcement only: never runs in DEBUG builds or when
 /// DEV_BYPASS.flag exists (CLAUDE.md §4).
 /// </summary>

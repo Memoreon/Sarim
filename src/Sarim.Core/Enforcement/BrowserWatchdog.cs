@@ -6,9 +6,8 @@ namespace Sarim.Core.Enforcement;
 /// Decides which browsers to terminate because their Sarim extension stopped sending heartbeats
 /// (extension disabled/removed, or an Incognito window without extension access).
 /// <para>
-/// Firefox is watched too (SEC-012): the Sarim extension is Chromium-only, so Firefox never sends a heartbeat and is
-/// closed after the grace period while strict web blocking is enforcing; otherwise it would bypass every URL-path,
-/// keyword and page-title rule.
+/// Firefox is deliberately not watched: the Sarim extension is Chromium-only, so Firefox could never send a heartbeat.
+/// Its web blocking is the hosts file plus the locked Firefox DNS-over-HTTPS policy (SEC-012).
 /// </para>
 /// <para>
 /// A browser is only judged after it has been seen running — while a web block is active — for the full
@@ -25,12 +24,10 @@ public sealed class BrowserWatchdog(ISystemClock clock, HeartbeatTracker heartbe
             ["chrome.exe"] = "chrome",
             ["msedge.exe"] = "edge",
             ["brave.exe"] = "brave",
-            ["firefox.exe"] = "firefox",
         };
 
     /// <summary>
-    /// Browser names a Sarim extension exists for, so the only names a heartbeat may carry. Firefox has none: a
-    /// "firefox" heartbeat could only be forged, and accepting it would keep Firefox open past the watchdog.
+    /// Browser names a Sarim extension exists for, so the only names a heartbeat may carry (bounds the tracker).
     /// </summary>
     public static IReadOnlySet<string> HeartbeatBrowsers { get; } =
         new HashSet<string>(["chrome", "edge", "brave"], StringComparer.Ordinal);

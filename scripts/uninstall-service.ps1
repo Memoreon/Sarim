@@ -161,7 +161,7 @@ function Get-LockState {
 # Creates HKLM\$KeyPath (and missing parents) only when it does not exist. Never 'New-Item -Force' on an existing
 # registry key: Windows PowerShell 5.1 then recreates it empty, wiping every other policy value and subkey in it.
 function Initialize-HklmKey([string]$Path) {
-    if (-not (Test-Path $Path)) { New-Item -Path $Path -Force | Out-Null }
+    if (-not (Test-Path -LiteralPath $Path)) { New-Item -Path $Path -Force | Out-Null }
 }
 
 function Restore-HklmValue([string]$KeyPath, [string]$Name, $Entry) {
