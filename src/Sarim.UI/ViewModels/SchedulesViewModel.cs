@@ -18,7 +18,7 @@ public sealed partial class ScheduleItem(Schedule schedule, string listName) : O
     {
         get
         {
-            var text = L.F("Sched.Summary", listName, SchedulesViewModel.HoursText(Schedule.Windows.Sum(w => w.Duration.TotalHours)));
+            var text = L.F("Sched.Summary", L.Name(listName), SchedulesViewModel.HoursText(Schedule.Windows.Sum(w => w.Duration.TotalHours)));
             return Schedule.Enabled ? text : L.F("Sched.Paused", text);
         }
     }
@@ -145,7 +145,7 @@ public sealed partial class SchedulesViewModel : ObservableObject
         // New schedules only add blocking, so they're always allowed; existing ones follow their blocklist's lock.
         IsEditorEditable = IsConnected && (IsEditingNew || (Selected is not null && status.IsBlockListEditable(Selected.Schedule.BlockListId)));
         LockNotice = IsConnected && Selected is not null && !IsEditingNew && !IsEditorEditable
-            ? L.F("Sched.LockNotice", _app.Data.BlockListName(Selected.Schedule.BlockListId))
+            ? L.F("Sched.LockNotice", L.Name(_app.Data.BlockListName(Selected.Schedule.BlockListId)))
             : "";
         NewScheduleCommand.NotifyCanExecuteChanged();
     }
@@ -194,10 +194,10 @@ public sealed partial class SchedulesViewModel : ObservableObject
     private async Task DeleteAsync()
     {
         if (Selected is not { } item) return;
-        if (!await _app.Feedback.ConfirmAsync(L.F("Sched.DeleteTitle", item.Name), L.T("Sched.DeleteBody"), L.T("Sched.DeleteConfirm")))
+        if (!await _app.Feedback.ConfirmDestructiveAsync(L.F("Sched.DeleteTitle", L.Name(item.Name)), L.T("Sched.DeleteBody"), L.T("Sched.DeleteConfirm")))
             return;
 
-        if (await _app.Feedback.TryAsync(() => _app.Client.DeleteScheduleAsync(item.Id), L.F("Sched.Deleted", item.Name)))
+        if (await _app.Feedback.TryAsync(() => _app.Client.DeleteScheduleAsync(item.Id), L.F("Sched.Deleted", L.Name(item.Name))))
         {
             Selected = null;
             await _app.RefreshAllAsync();

@@ -115,7 +115,7 @@ public sealed partial class DashboardViewModel : ObservableObject
         {
             var subject = longest.Type == LockType.FrozenTurkey ? L.T("Dash.SubjectFrozen")
                 : longest.BlockListId is null ? L.T("Dash.SubjectAll")
-                : L.F("Dash.SubjectList", _app.Data.BlockListName(longest.BlockListId));
+                : L.F("Dash.SubjectList", L.Name(_app.Data.BlockListName(longest.BlockListId)));
             HeroLine = L.F(longest.RemainingSeconds is null ? "Dash.HeroLineEnd" : "Dash.HeroLineFor", subject);
             HeroFigure = longest.RemainingSeconds is { } s
                 ? L.Clock(TimeSpan.FromSeconds(s))
@@ -151,7 +151,7 @@ public sealed partial class DashboardViewModel : ObservableObject
         var duration = TimeSpan.FromMinutes(Math.Round(minutes));
         var ok = await _app.Feedback.ConfirmAsync(
             L.T("Dash.SessionConfirmTitle"),
-            L.F("Dash.SessionConfirmBody", list.Name, L.Words(duration)),
+            L.F("Dash.SessionConfirmBody", L.Name(list.Name), L.Words(duration)),
             L.T("Dash.StartSession"));
         if (!ok) return;
 

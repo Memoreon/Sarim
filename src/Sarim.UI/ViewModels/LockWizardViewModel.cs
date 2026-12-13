@@ -45,7 +45,7 @@ public sealed partial class LockWizardViewModel : ObservableObject
         {
             var listName = app.Data.BlockListName(schedule.BlockListId);
             targets.Add(new LockTarget(LockTargetKind.Schedule, schedule.BlockListId, schedule.Id, schedule.Name,
-                L.F("Wiz.TargetScheduleDetail", listName),
+                L.F("Wiz.TargetScheduleDetail", L.Name(listName)),
                 !status.IsBlockListEditable(schedule.BlockListId) && status is not null));
         }
         targets.Add(new LockTarget(LockTargetKind.Everything, null, null, L.T("Wiz.TargetAll"), L.T("Wiz.TargetAllDetail"), false));
@@ -149,8 +149,8 @@ public sealed partial class LockWizardViewModel : ObservableObject
             var target = SelectedTarget switch
             {
                 { Kind: LockTargetKind.Everything } => L.T("Wiz.TargetAll"),
-                { Kind: LockTargetKind.Schedule } t => L.F("Wiz.TargetSchedule", t.Title, _app.Data.BlockListName(t.BlockListId)),
-                { } t => L.F("Wiz.TargetList", t.Title),
+                { Kind: LockTargetKind.Schedule } t => L.F("Wiz.TargetSchedule", L.Name(t.Title), L.Name(_app.Data.BlockListName(t.BlockListId))),
+                { } t => L.F("Wiz.TargetList", L.Name(t.Title)),
                 null => "",
             };
             // "Edit" variants for Everything (nothing extra gets blocked); "Block" variants for a list or schedule.

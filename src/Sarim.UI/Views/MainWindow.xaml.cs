@@ -29,6 +29,7 @@ public partial class MainWindow : FluentWindow
     private bool _quitting;
     private bool _restoreMaximized;
     private SessionState? _shownState;
+    private readonly PageProvider? _pages;
 
     public MainWindow() => InitializeComponent(); // designer only
 
@@ -41,6 +42,8 @@ public partial class MainWindow : FluentWindow
         dialogs.SetDialogHost(DialogHost);
         snackbar.SetSnackbarPresenter(SnackbarPresenter);
         RootNavigation.SetPageProviderService(pages);
+        _pages = pages as PageProvider;
+        BindPageDirections();
         RestorePlacement(app.UiSettings.Current.Window);
 
         if (startHidden)
@@ -68,7 +71,48 @@ public partial class MainWindow : FluentWindow
         {
             _shownState = null; // re-render tooltip text in the new language
             UpdateConnectionState();
+            RefreshPageDirections();
         };
+    }
+
+    /// <summary>
+    /// Pages are cached and live outside the visual tree while hidden, so each one is bound straight to this
+    /// window's direction (which follows the UI language) instead of relying on inheritance through the frame.
+    /// </summary>
+    private void BindPageDirections()
+    {
+        if (_pages is null) return;
+        foreach (var page in _pages.Pages.OfType<FrameworkElement>())
+            page.SetBinding(FlowDirectionProperty, new System.Windows.Data.Binding(nameof(FlowDirection)) { Source = this });
+    }
+
+    /// <summary>
+    /// After a live language switch: re-assert every cached page's binding, then clear any direction a host
+    /// between the shown page and the navigation view still holds locally, so the page re-lays out mirrored.
+    /// </summary>
+    private void RefreshPageDirections()
+    {
+        BindPageDirections();
+        foreach (var page in Descendants<System.Windows.Controls.Page>(RootNavigation))
+        {
+            for (var node = System.Windows.Media.VisualTreeHelper.GetParent(page); node is not null && node != RootNavigation;
+                 node = System.Windows.Media.VisualTreeHelper.GetParent(node))
+            {
+                if (node.ReadLocalValue(FlowDirectionProperty) is FlowDirection) node.ClearValue(FlowDirectionProperty);
+            }
+            page.InvalidateMeasure();
+        }
+    }
+
+    private static IEnumerable<T> Descendants<T>(DependencyObject root) where T : DependencyObject
+    {
+        var count = System.Windows.Media.VisualTreeHelper.GetChildrenCount(root);
+        for (var i = 0; i < count; i++)
+        {
+            var child = System.Windows.Media.VisualTreeHelper.GetChild(root, i);
+            if (child is T match) yield return match;
+            else foreach (var nested in Descendants<T>(child)) yield return nested;
+        }
     }
 
     private void OnLoaded(object sender, RoutedEventArgs e)

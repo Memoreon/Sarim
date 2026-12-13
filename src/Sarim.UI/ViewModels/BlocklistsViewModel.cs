@@ -232,11 +232,11 @@ public sealed partial class BlocklistsViewModel : ObservableObject
     private async Task DeleteListAsync()
     {
         if (Selected is not { } list) return;
-        var ok = await _app.Feedback.ConfirmAsync(L.F("Lists.DeleteTitle", list.Name),
+        var ok = await _app.Feedback.ConfirmDestructiveAsync(L.F("Lists.DeleteTitle", L.Name(list.Name)),
             L.T("Lists.DeleteBody"), L.T("Lists.DeleteConfirm"));
         if (!ok) return;
 
-        if (await _app.Feedback.TryAsync(() => _app.Client.DeleteBlockListAsync(list.Id), L.F("Lists.Deleted", list.Name)))
+        if (await _app.Feedback.TryAsync(() => _app.Client.DeleteBlockListAsync(list.Id), L.F("Lists.Deleted", L.Name(list.Name))))
             await _app.RefreshAllAsync();
     }
 

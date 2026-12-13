@@ -16,6 +16,20 @@
     Title="{DynamicResource Nav.Locks}"
     ScrollViewer.CanContentScroll="False">
 
+    <Page.Resources>
+        <!-- Fills LockRowTemplate's action column: the buttons sit inside the (crimson) lock card, centred. -->
+        <DataTemplate x:Key="LockRowActions" DataType="{x:Type vm:LockItemViewModel}">
+            <StackPanel Margin="16,0,0,0" Orientation="Horizontal">
+                <ui:Button Command="{Binding DataContext.UnlockWithTextCommand, RelativeSource={RelativeSource AncestorType=Page}}"
+                           CommandParameter="{Binding}" Content="{DynamicResource Locks.TypeCode}" Icon="{ui:SymbolIcon Keyboard24}"
+                           Visibility="{Binding CanUnlockWithText, Converter={StaticResource BoolToVisible}}" />
+                <ui:Button Margin="8,0,0,0" MinWidth="88" Command="{Binding DataContext.RemoveLockCommand, RelativeSource={RelativeSource AncestorType=Page}}"
+                           CommandParameter="{Binding}" Content="{DynamicResource Locks.Remove}" Icon="{ui:SymbolIcon Delete24}"
+                           Visibility="{Binding CanRemove, Converter={StaticResource BoolToVisible}}" />
+            </StackPanel>
+        </DataTemplate>
+    </Page.Resources>
+
     <ScrollViewer behaviors:PageScrollHost.IsEnabled="True" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
         <StackPanel Style="{StaticResource PageColumn}">
             <Grid>
@@ -42,23 +56,7 @@
                 </StackPanel>
             </Border>
 
-            <ItemsControl ItemsSource="{Binding Locks}">
-                <ItemsControl.ItemTemplate>
-                    <DataTemplate DataType="{x:Type vm:LockItemViewModel}">
-                        <StackPanel>
-                            <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource LockRowTemplate}" />
-                            <WrapPanel Margin="20,-2,0,12">
-                                <ui:Button Margin="0,0,8,0" Command="{Binding DataContext.UnlockWithTextCommand, RelativeSource={RelativeSource AncestorType=Page}}"
-                                           CommandParameter="{Binding}" Content="{DynamicResource Locks.TypeCode}" Icon="{ui:SymbolIcon Keyboard24}"
-                                           Visibility="{Binding CanUnlockWithText, Converter={StaticResource BoolToVisible}}" />
-                                <ui:Button MinWidth="88" Command="{Binding DataContext.RemoveLockCommand, RelativeSource={RelativeSource AncestorType=Page}}"
-                                           CommandParameter="{Binding}" Content="{DynamicResource Locks.Remove}" Icon="{ui:SymbolIcon Delete24}"
-                                           Visibility="{Binding CanRemove, Converter={StaticResource BoolToVisible}}" />
-                            </WrapPanel>
-                        </StackPanel>
-                    </DataTemplate>
-                </ItemsControl.ItemTemplate>
-            </ItemsControl>
+            <ItemsControl ItemTemplate="{StaticResource LockRowTemplate}" ItemsSource="{Binding Locks}" />
 
             <TextBlock Style="{StaticResource SectionTitle}" Text="{DynamicResource Locks.Kinds}" />
             <TextBlock Margin="0,-4,0,12" Style="{StaticResource SecondaryText}" Text="{DynamicResource Locks.KindsHint}" />
@@ -66,12 +64,26 @@
                  The header button above stays the general entry point. -->
             <UniformGrid Columns="3">
                 <UniformGrid.Resources>
-                    <!-- "Start…" + a chevron that points to the reading end (mirrored in Arabic). -->
+                    <!--
+                        "Start…" + a chevron that points to the reading end. Icon-font glyphs never mirror with
+                        FlowDirection, so Arabic swaps to the left-pointing glyph instead.
+                    -->
                     <DataTemplate x:Key="LockKindCue">
                         <StackPanel Margin="0,12,0,0" Orientation="Horizontal">
                             <TextBlock FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource BrandPrimaryBrush}" Text="{DynamicResource Locks.KindStart}" />
-                            <ui:SymbolIcon Margin="4,1,0,0" VerticalAlignment="Center" FontSize="14" Foreground="{DynamicResource BrandPrimaryBrush}" Symbol="ChevronRight16"
-                                           FlowDirection="{Binding FlowDirection, Source={x:Static services:LocalizationService.Instance}}" />
+                            <ui:SymbolIcon Margin="4,1,0,0" VerticalAlignment="Center" FontSize="14" Foreground="{DynamicResource BrandPrimaryBrush}">
+                                <ui:SymbolIcon.Style>
+                                    <Style TargetType="ui:SymbolIcon">
+                                        <Setter Property="FlowDirection" Value="LeftToRight" />
+                                        <Setter Property="Symbol" Value="ChevronRight20" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsRightToLeft, Source={x:Static services:LocalizationService.Instance}}" Value="True">
+                                                <Setter Property="Symbol" Value="ChevronLeft20" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </ui:SymbolIcon.Style>
+                            </ui:SymbolIcon>
                         </StackPanel>
                     </DataTemplate>
                 </UniformGrid.Resources>

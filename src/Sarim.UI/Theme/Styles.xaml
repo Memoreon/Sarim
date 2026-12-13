@@ -238,6 +238,16 @@
         </DrawingBrush.Drawing>
     </DrawingBrush>
 
+    <!-- The same trim while a strict lock is enforcing: crimson band, Bisht gold steps (matches the crimson hero). -->
+    <DrawingBrush x:Key="ShurfatTrimLockedBrush" TileMode="Tile" Viewport="0,0,12,3" ViewportUnits="Absolute" Stretch="None">
+        <DrawingBrush.Drawing>
+            <DrawingGroup>
+                <GeometryDrawing Brush="{DynamicResource StrictLockBrush}" Geometry="M0,0 H12 V3 H0 Z" />
+                <GeometryDrawing Brush="{DynamicResource HeritageGoldBrush}" Geometry="M6,3 V2 H7 V1 H8 V0 H10 V1 H11 V2 H12 V3 Z" />
+            </DrawingGroup>
+        </DrawingBrush.Drawing>
+    </DrawingBrush>
+
     <!-- Najdi Furjat lattice watermark: open triangles, used at 4% opacity in a hero-card corner only. -->
     <DrawingBrush x:Key="FurjatLatticeBrush" TileMode="Tile" Viewport="0,0,24,21" ViewportUnits="Absolute" Stretch="None">
         <DrawingBrush.Drawing>
@@ -249,9 +259,15 @@
         </DrawingBrush.Drawing>
     </DrawingBrush>
 
+    <!--
+        The lock row's action slot. Empty by default (Dashboard); the Strict Lock page defines its own
+        LockRowActions (unlock-with-text / remove) so the buttons sit inside the crimson card, not under it.
+    -->
+    <DataTemplate x:Key="LockRowActions" DataType="{x:Type vm:LockItemViewModel}" />
+
     <!-- Lock row: crimson start rule when enforcing, quiet when waiting. Countdown is an LTR tabular island. -->
     <DataTemplate x:Key="LockRowTemplate" DataType="{x:Type vm:LockItemViewModel}">
-        <Border Margin="0,0,0,8" Padding="16,12" CornerRadius="{StaticResource CardCornerRadius}">
+        <Border Margin="0,0,0,8" Padding="16,14" CornerRadius="{StaticResource CardCornerRadius}">
             <Border.Style>
                 <Style TargetType="Border">
                     <Setter Property="Background" Value="{DynamicResource CardBackgroundFillColorDefaultBrush}" />
@@ -265,6 +281,14 @@
                     </Style.Triggers>
                 </Style>
             </Border.Style>
+            <!-- Column 0: icon, title/detail and countdown; column 1: the page's actions, centred, inside the card. -->
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <ContentPresenter Grid.Column="1" VerticalAlignment="Center" Content="{Binding}"
+                                  ContentTemplate="{DynamicResource LockRowActions}" />
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto" />
@@ -288,6 +312,7 @@
                     <TextBlock Margin="0,2,0,0" Style="{StaticResource SecondaryText}" Text="{Binding Detail}" />
                 </StackPanel>
                 <TextBlock Grid.Column="2" Margin="16,0,0,0" Style="{StaticResource InlineFigure}" Text="{Binding Countdown}" />
+            </Grid>
             </Grid>
         </Border>
     </DataTemplate>

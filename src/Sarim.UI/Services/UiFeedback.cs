@@ -36,6 +36,57 @@ public sealed class UiFeedback(IContentDialogService dialogs, ISnackbarService s
         return result == ContentDialogResult.Primary;
     }
 
+    /// <summary>
+    /// Confirmation for an action that can't be undone (deleting a blocklist or schedule). The confirm button is
+    /// Sarim crimson (Danger), and Cancel is both the default and the focused button, so Enter never deletes.
+    /// </summary>
+    public async Task<bool> ConfirmDestructiveAsync(string title, string message, string confirmText, string? cancelText = null)
+    {
+        var closeText = cancelText ?? L.T("Common.Cancel");
+        var dialog = new ContentDialog
+        {
+            Title = title,
+            Content = new System.Windows.Controls.TextBlock { Text = message, TextWrapping = TextWrapping.Wrap, MaxWidth = 460, LineHeight = 25 },
+            PrimaryButtonText = confirmText,
+            PrimaryButtonAppearance = ControlAppearance.Danger,
+            CloseButtonText = closeText,
+            DefaultButton = ContentDialogButton.Close,
+            FlowDirection = LocalizationService.Instance.FlowDirection,
+        };
+        dialog.Loaded += (_, _) => dialog.Dispatcher.BeginInvoke(() =>
+        {
+            foreach (var button in Descendants<Wpf.Ui.Controls.Button>(dialog))
+            {
+                if (Equals(button.Content, confirmText))
+                {
+                    // Wpf.Ui's Danger red is replaced by the brand crimson (#D92D20, hover #B42318, white text).
+                    button.SetResourceReference(System.Windows.Controls.Control.BackgroundProperty, "StrictLockCtaFillBrush");
+                    button.SetResourceReference(System.Windows.Controls.Control.BorderBrushProperty, "StrictLockCtaFillBrush");
+                    button.SetResourceReference(System.Windows.Controls.Control.ForegroundProperty, "OnStrictLockCtaBrush");
+                    button.SetResourceReference(Wpf.Ui.Controls.Button.MouseOverBackgroundProperty, "StrictLockCtaHoverBrush");
+                    button.SetResourceReference(Wpf.Ui.Controls.Button.PressedBackgroundProperty, "StrictLockCtaHoverBrush");
+                }
+                else if (Equals(button.Content, closeText))
+                {
+                    button.Focus();
+                }
+            }
+        }, System.Windows.Threading.DispatcherPriority.Input);
+        var result = await Dialogs.ShowAsync(dialog, CancellationToken.None);
+        return result == ContentDialogResult.Primary;
+    }
+
+    private static IEnumerable<T> Descendants<T>(DependencyObject root) where T : DependencyObject
+    {
+        var count = System.Windows.Media.VisualTreeHelper.GetChildrenCount(root);
+        for (var i = 0; i < count; i++)
+        {
+            var child = System.Windows.Media.VisualTreeHelper.GetChild(root, i);
+            if (child is T match) yield return match;
+            foreach (var nested in Descendants<T>(child)) yield return nested;
+        }
+    }
+
     public async Task<string?> PromptAsync(string title, string label, string initial, string confirmText)
     {
         var box = new Wpf.Ui.Controls.TextBox { Text = initial, PlaceholderText = label, MinWidth = 360 };

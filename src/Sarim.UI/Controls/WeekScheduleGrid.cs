@@ -27,8 +27,8 @@ public sealed class WeekScheduleGrid : FrameworkElement
 
     private const double MinLabelWidth = 44;
     private const double HeaderHeight = 22;
-    private const double RowHeight = 34;
-    private const double RowGap = 4;
+    private const double RowHeight = 28;
+    private const double RowGap = 3;
 
     private bool? _paintValue;
     private (int Row, int Slot) _cursor = (0, 18);

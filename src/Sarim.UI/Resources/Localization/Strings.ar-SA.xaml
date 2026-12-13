@@ -206,7 +206,8 @@
     <sys:String x:Key="Rule.KindTitle">كلمة في العنوان</sys:String>
     <sys:String x:Key="Rule.KindExeName">اسم التطبيق</sys:String>
     <sys:String x:Key="Rule.KindExePath">ملف التطبيق</sys:String>
-    <sys:String x:Key="Lists.Example">&#x202B;مثال: &#x202A;{0}&#x202C;&#x202C;</sys:String>
+    <!-- Shown in an LTR domain box: the Arabic label and the domain are each isolated so the colon stays with «مثال». -->
+    <sys:String x:Key="Lists.Example">&#x2067;مثال:&#x2069; &#x2066;{0}&#x2069;</sys:String>
     <sys:String x:Key="Lists.LockUntilRestart">حتى إعادة تشغيل Windows</sys:String>
     <sys:String x:Key="Lists.LockUntilText">حتى تكتب نص الفتح</sys:String>
     <sys:String x:Key="Lists.LockFor">لمدة {0}</sys:String>

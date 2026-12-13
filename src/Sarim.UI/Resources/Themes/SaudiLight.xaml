@@ -120,6 +120,10 @@
     <Color x:Key="OnStrictLockCtaColor">#FFFFFF</Color>
     <SolidColorBrush x:Key="OnStrictLockCtaBrush" Color="#FFFFFF" />
 
+    <!-- Danger button fill, hover / pressed (destructive confirmations) -->
+    <Color x:Key="StrictLockCtaHoverColor">#B42318</Color>
+    <SolidColorBrush x:Key="StrictLockCtaHoverBrush" Color="#B42318" />
+
     <!-- Warning / caution -->
     <Color x:Key="WarningColor">#DC6803</Color>
     <SolidColorBrush x:Key="WarningBrush" Color="#DC6803" />

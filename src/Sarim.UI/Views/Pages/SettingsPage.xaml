@@ -42,11 +42,18 @@
                     </StackPanel>
                 </ui:CardControl.Header>
                 <StackPanel Orientation="Horizontal">
-                    <!-- Each language names itself, in its own script and direction. -->
-                    <RadioButton Style="{StaticResource ChoiceButton}" GroupName="Language" FlowDirection="RightToLeft"
-                                 Content="{DynamicResource Lang.Arabic}" IsChecked="{Binding IsArabicSelected}" />
-                    <RadioButton Style="{StaticResource ChoiceButton}" GroupName="Language" FlowDirection="LeftToRight"
-                                 Content="{DynamicResource Lang.English}" IsChecked="{Binding IsEnglishSelected}" />
+                    <!--
+                        Each language names itself in its own script. The radio buttons follow the page direction (circle
+                        on the leading edge for both); only the Arabic label itself runs right-to-left.
+                    -->
+                    <RadioButton Style="{StaticResource ChoiceButton}" GroupName="Language" IsChecked="{Binding IsArabicSelected}"
+                                 AutomationProperties.Name="{DynamicResource Lang.Arabic}">
+                        <TextBlock FlowDirection="RightToLeft" Text="{DynamicResource Lang.Arabic}" />
+                    </RadioButton>
+                    <RadioButton Style="{StaticResource ChoiceButton}" GroupName="Language" IsChecked="{Binding IsEnglishSelected}"
+                                 AutomationProperties.Name="{DynamicResource Lang.English}">
+                        <TextBlock FlowDirection="LeftToRight" Text="{DynamicResource Lang.English}" />
+                    </RadioButton>
                 </StackPanel>
             </ui:CardControl>
             <ui:CardControl Margin="0,4,0,0" Icon="{ui:SymbolIcon DarkTheme24}">
