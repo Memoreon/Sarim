@@ -15,11 +15,25 @@ public sealed class UiFeedback(IContentDialogService dialogs, ISnackbarService s
 
     public Window? Owner => Application.Current.MainWindow;
 
-    public void Success(string title, string message = "") =>
+    public void Success(string title, string message = "")
+    {
         snackbar.Show(title, message, ControlAppearance.Secondary, new SymbolIcon(SymbolRegular.CheckmarkCircle24), ToastTime);
+        PaintToast();
+    }
 
-    public void Info(string title, string message = "") =>
+    public void Info(string title, string message = "")
+    {
         snackbar.Show(title, message, ControlAppearance.Secondary, new SymbolIcon(SymbolRegular.Info24), ToastTime);
+        PaintToast();
+    }
+
+    /// <summary>Neutral toasts use Sarim's flyout surface (deep navy in dark mode) instead of Wpf.Ui's charcoal.</summary>
+    private void PaintToast() => Application.Current?.Dispatcher.BeginInvoke(() =>
+    {
+        if (snackbar.GetSnackbarPresenter()?.Content is not Snackbar toast || toast.Appearance != ControlAppearance.Secondary) return;
+        toast.SetResourceReference(System.Windows.Controls.Control.BackgroundProperty, "SolidBackgroundFillColorTertiaryBrush");
+        toast.SetResourceReference(System.Windows.Controls.Control.BorderBrushProperty, "SarimCardBorderBrush");
+    }, System.Windows.Threading.DispatcherPriority.Loaded);
 
     public void Problem(string title, string message) =>
         snackbar.Show(title, message, ControlAppearance.Caution, new SymbolIcon(SymbolRegular.Warning24), TimeSpan.FromSeconds(7));

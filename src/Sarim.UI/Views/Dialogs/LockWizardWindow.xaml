@@ -10,14 +10,15 @@
     d:DataContext="{d:DesignInstance Type=vm:LockWizardViewModel}"
     mc:Ignorable="d"
     Foreground="{DynamicResource TextFillColorPrimaryBrush}"
-    Background="{DynamicResource ApplicationBackgroundBrush}"
+    Background="{DynamicResource SarimCanvasBrush}"
     FontFamily="{DynamicResource AppArabicFont}"
     FlowDirection="{Binding FlowDirection, Source={x:Static services:LocalizationService.Instance}}"
     Language="{Binding XmlLanguage, Source={x:Static services:LocalizationService.Instance}}"
     Title="{DynamicResource Wiz.Title}"
-    Width="680"
-    Height="680"
-    MinWidth="560"
+    Width="640"
+    MinHeight="380"
+    MaxHeight="640"
+    SizeToContent="Height"
     ExtendsContentIntoTitleBar="True"
     ResizeMode="CanResize"
     ShowInTaskbar="False"
@@ -41,7 +42,7 @@
         </StackPanel>
 
         <ScrollViewer Grid.Row="2" Margin="0,16,0,0" VerticalScrollBarVisibility="Auto">
-            <Grid Margin="32,0,32,16">
+            <Grid Margin="32,0,32,24">
 
                 <!-- 1. What to lock -->
                 <StackPanel Visibility="{Binding IsTargetStep, Converter={StaticResource BoolToVisible}}">
@@ -97,7 +98,12 @@
 
                     <StackPanel Margin="0,16,0,0" Visibility="{Binding IsRandomText, Converter={StaticResource BoolToVisible}}">
                         <TextBlock Style="{StaticResource BodyText}" Text="{DynamicResource Wiz.RandomExplain}" />
-                        <CheckBox Margin="0,12,0,0" Content="{DynamicResource Wiz.AlsoTimed}" IsChecked="{Binding RandomTextAlsoTimed}" />
+                        <CheckBox Margin="0,12,0,0" Content="{DynamicResource Wiz.AlsoTimed}" IsChecked="{Binding RandomTextAlsoTimed}">
+                        <CheckBox.Resources>
+                            <!-- Wpf.Ui draws the box with ControlCornerRadius, which Sarim sets to 8 (a circle at this size): keep a rounded square. -->
+                            <CornerRadius x:Key="ControlCornerRadius">4</CornerRadius>
+                        </CheckBox.Resources>
+                        </CheckBox>
                     </StackPanel>
 
                     <StackPanel Margin="0,20,0,0" Visibility="{Binding ShowsDuration, Converter={StaticResource BoolToVisible}}">
@@ -138,8 +144,29 @@
                             </ItemsControl.ItemsPanel>
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate DataType="{x:Type vm:DurationPreset}">
+                                    <!-- The chip matching the chosen duration gets an emerald border and a soft emerald fill. -->
                                     <ui:Button Margin="0,0,8,8" MinWidth="88" Content="{Binding Label}" CommandParameter="{Binding}"
-                                               Command="{Binding DataContext.ApplyPresetCommand, RelativeSource={RelativeSource AncestorType=Window}}" />
+                                               Command="{Binding DataContext.ApplyPresetCommand, RelativeSource={RelativeSource AncestorType=Window}}">
+                                        <ui:Button.Style>
+                                            <Style TargetType="ui:Button" BasedOn="{StaticResource {x:Type ui:Button}}">
+                                                <Style.Triggers>
+                                                    <DataTrigger Value="True">
+                                                        <DataTrigger.Binding>
+                                                            <MultiBinding Converter="{StaticResource AllEqual}">
+                                                                <Binding Path="Minutes" />
+                                                                <Binding Path="DataContext.DurationMinutes" RelativeSource="{RelativeSource AncestorType=Window}" />
+                                                            </MultiBinding>
+                                                        </DataTrigger.Binding>
+                                                        <Setter Property="Background" Value="{DynamicResource EmeraldTintSurfaceBrush}" />
+                                                        <Setter Property="MouseOverBackground" Value="{DynamicResource EmeraldTintSurfaceBrush}" />
+                                                        <Setter Property="BorderBrush" Value="{DynamicResource BrandPrimaryBrush}" />
+                                                        <Setter Property="MouseOverBorderBrush" Value="{DynamicResource BrandPrimaryBrush}" />
+                                                        <Setter Property="FontWeight" Value="SemiBold" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </ui:Button.Style>
+                                    </ui:Button>
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
@@ -153,6 +180,10 @@
                         <TextBlock Style="{StaticResource BodyText}" Text="{Binding Summary}" />
                     </Border>
                     <CheckBox Margin="0,20,0,0" IsChecked="{Binding Acknowledged}">
+                        <CheckBox.Resources>
+                            <!-- Wpf.Ui draws the box with ControlCornerRadius, which Sarim sets to 8 (a circle at this size): keep a rounded square. -->
+                            <CornerRadius x:Key="ControlCornerRadius">4</CornerRadius>
+                        </CheckBox.Resources>
                         <TextBlock FontSize="14" LineHeight="24" TextWrapping="Wrap" Text="{Binding AcknowledgeText}" />
                     </CheckBox>
                 </StackPanel>

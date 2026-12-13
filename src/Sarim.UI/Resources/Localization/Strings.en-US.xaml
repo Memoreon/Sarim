@@ -208,6 +208,7 @@
     <sys:String x:Key="Sched.New">New schedule</sys:String>
     <sys:String x:Key="Sched.EmptyTitle">No schedule selected</sys:String>
     <sys:String x:Key="Sched.EmptyBody">Choose New schedule to block a list at the same times every week, like work hours or late evenings.</sys:String>
+    <sys:String x:Key="Sched.GoToLists">Go to Blocklists</sys:String>
     <sys:String x:Key="Sched.NoListsBody">Create a blocklist first; a schedule turns one on and off.</sys:String>
     <sys:String x:Key="Sched.Name">Name</sys:String>
     <sys:String x:Key="Sched.NameA11y">Schedule name</sys:String>

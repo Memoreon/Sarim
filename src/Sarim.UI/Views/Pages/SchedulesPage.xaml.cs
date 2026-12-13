@@ -16,4 +16,8 @@ public partial class SchedulesPage : Page
     }
 
     private void OnSlotsChanged(object sender, RoutedEventArgs e) => _viewModel.GridEdited();
+
+    /// <summary>A schedule needs a blocklist: the empty state's shortcut to the Blocklists page.</summary>
+    private void OnGoToBlocklists(object sender, RoutedEventArgs e) =>
+        (Window.GetWindow(this) as MainWindow)?.RootNavigation.Navigate(typeof(BlocklistsPage));
 }

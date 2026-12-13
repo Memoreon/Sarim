@@ -32,15 +32,12 @@
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
+        <!-- Text-only title: the brand mark appears once, in the navigation pane header. -->
         <ui:TitleBar
             x:Name="TitleBar"
             Grid.Row="0"
             Title="{DynamicResource Brand.Lockup}"
-            CloseWindowByDoubleClickOnIcon="False">
-            <ui:TitleBar.Icon>
-                <ui:ImageIcon Source="pack://application:,,,/Assets/sarim.png" />
-            </ui:TitleBar.Icon>
-        </ui:TitleBar>
+            CloseWindowByDoubleClickOnIcon="False" />
 
         <ui:NavigationView
             x:Name="RootNavigation"
@@ -92,12 +89,13 @@
 
             <ui:NavigationView.PaneFooter>
                 <!-- Connection state stays visible on every page: tinted pill + dot + words, never colour alone. -->
-                <Border x:Name="ConnectionPill" Margin="16,8,16,16" Style="{StaticResource StatusPill}"
+                <!-- Same size in every state (the longer strict-lock label included). -->
+                <Border x:Name="ConnectionPill" Margin="16,8,16,16" Padding="12,6" MinHeight="28" Style="{StaticResource StatusPill}"
                         Background="{DynamicResource SurfaceSubtleBrush}">
                     <StackPanel Orientation="Horizontal">
                         <Ellipse x:Name="ConnectionDot" Width="8" Height="8" VerticalAlignment="Center"
                                  Fill="{DynamicResource TextFillColorTertiaryBrush}" />
-                        <TextBlock x:Name="ConnectionText" Style="{StaticResource StatusPillText}"
+                        <TextBlock x:Name="ConnectionText" FontSize="12" Style="{StaticResource StatusPillText}"
                                    Foreground="{DynamicResource TextFillColorSecondaryBrush}" Text="{DynamicResource Conn.Connecting}" />
                     </StackPanel>
                 </Border>
@@ -105,7 +103,9 @@
 
             <ui:NavigationView.ContentOverlay>
                 <Grid>
-                    <ui:SnackbarPresenter x:Name="SnackbarPresenter" VerticalAlignment="Bottom" />
+                    <!-- Narrow toasts in the end corner (bottom-left in Arabic) so they never cover a page's bottom buttons. -->
+                    <ui:SnackbarPresenter x:Name="SnackbarPresenter" MaxWidth="460" Margin="24,0,24,20"
+                                          HorizontalAlignment="Right" VerticalAlignment="Bottom" />
                 </Grid>
             </ui:NavigationView.ContentOverlay>
         </ui:NavigationView>
@@ -126,13 +126,35 @@
                     x:Name="TrayMenu"
                     FontFamily="{StaticResource AppArabicFont}"
                     FlowDirection="{Binding FlowDirection, Source={x:Static services:LocalizationService.Instance}}">
-                    <MenuItem x:Name="TrayOpen" Click="OnTrayOpen" FontWeight="SemiBold" Header="{DynamicResource Tray.Open}" />
-                    <MenuItem x:Name="TrayStatus" Click="OnTrayStatus" Header="{DynamicResource Status.Connecting}" />
+                    <MenuItem x:Name="TrayOpen" Click="OnTrayOpen" FontWeight="SemiBold" Header="{DynamicResource Tray.Open}">
+                        <MenuItem.Icon>
+                            <ui:SymbolIcon FontSize="14" Symbol="Window24" />
+                        </MenuItem.Icon>
+                    </MenuItem>
+                    <!-- Status line: muted and small, a coloured dot (emerald / crimson / amber) set with the state. -->
+                    <MenuItem x:Name="TrayStatus" Click="OnTrayStatus" FontSize="12" Foreground="{DynamicResource MutedTextBrush}"
+                              Header="{DynamicResource Status.Connecting}">
+                        <MenuItem.Icon>
+                            <Ellipse x:Name="TrayStatusDot" Width="8" Height="8" Fill="{DynamicResource TextFillColorTertiaryBrush}" />
+                        </MenuItem.Icon>
+                    </MenuItem>
                     <Separator />
-                    <MenuItem x:Name="TrayPause" Click="OnTrayPause" Header="{DynamicResource Tray.Pause}" IsEnabled="False" />
-                    <MenuItem Click="OnTrayLocks" Header="{DynamicResource Tray.Locks}" />
+                    <MenuItem x:Name="TrayPause" Click="OnTrayPause" Header="{DynamicResource Tray.Pause}" IsEnabled="False">
+                        <MenuItem.Icon>
+                            <ui:SymbolIcon FontSize="14" Symbol="Pause24" />
+                        </MenuItem.Icon>
+                    </MenuItem>
+                    <MenuItem Click="OnTrayLocks" Header="{DynamicResource Tray.Locks}">
+                        <MenuItem.Icon>
+                            <ui:SymbolIcon FontSize="14" Symbol="LockClosed24" />
+                        </MenuItem.Icon>
+                    </MenuItem>
                     <Separator />
-                    <MenuItem x:Name="TrayQuit" Click="OnTrayQuit" Header="{DynamicResource Tray.Exit}" />
+                    <MenuItem x:Name="TrayQuit" Click="OnTrayQuit" Header="{DynamicResource Tray.Exit}">
+                        <MenuItem.Icon>
+                            <ui:SymbolIcon FontSize="14" Foreground="{DynamicResource StrictLockBrush}" Symbol="Power24" />
+                        </MenuItem.Icon>
+                    </MenuItem>
                 </ContextMenu>
             </tray:NotifyIcon.Menu>
         </tray:NotifyIcon>

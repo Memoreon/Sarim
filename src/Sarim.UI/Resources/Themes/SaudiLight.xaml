@@ -174,8 +174,8 @@
     <SolidColorBrush x:Key="FreezeAccentBrush" Color="#DC6803" />
 
     <!-- Freeze PC button tint, hover -->
-    <Color x:Key="FreezeTintHoverColor">#FCEFC2</Color>
-    <SolidColorBrush x:Key="FreezeTintHoverBrush" Color="#FCEFC2" />
+    <Color x:Key="FreezeTintHoverColor">#FEF3C7</Color>
+    <SolidColorBrush x:Key="FreezeTintHoverBrush" Color="#FEF3C7" />
 
     <!-- Freeze PC button tint, pressed -->
     <Color x:Key="FreezeTintPressedColor">#F8E39A</Color>
@@ -200,6 +200,44 @@
     <!-- Hero border while unlocked -->
     <Color x:Key="HeroUnlockedBorderColor">#BFE3CF</Color>
     <SolidColorBrush x:Key="HeroUnlockedBorderBrush" Color="#BFE3CF" />
+
+    <!-- Sarim surface aliases (canvas, card, card border, subtle fill) used by windows, cards and pills -->
+    <SolidColorBrush x:Key="SarimCanvasBrush" Color="#F9FAFB" />
+    <SolidColorBrush x:Key="SarimCardBrush" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="SarimCardBorderBrush" Color="#E5E7EB" />
+    <SolidColorBrush x:Key="SarimSubtleFillBrush" Color="#F3F4F6" />
+
+    <!-- Freeze PC button border, hover -->
+    <Color x:Key="FreezeHoverBorderColor">#B47E00</Color>
+    <SolidColorBrush x:Key="FreezeHoverBorderBrush" Color="#B47E00" />
+
+    <!-- Clickable card ("Kinds of lock") surface, hover -->
+    <Color x:Key="LauncherCardHoverColor">#F3F4F6</Color>
+    <SolidColorBrush x:Key="LauncherCardHoverBrush" Color="#F3F4F6" />
+
+    <!-- Emerald tint: ready badge, selected duration chip -->
+    <Color x:Key="EmeraldTintSurfaceColor">#ECFDF5</Color>
+    <SolidColorBrush x:Key="EmeraldTintSurfaceBrush" Color="#ECFDF5" />
+
+    <!-- Ready badge text -->
+    <Color x:Key="ReadyBadgeTextColor">#065F46</Color>
+    <SolidColorBrush x:Key="ReadyBadgeTextBrush" Color="#065F46" />
+
+    <!-- Rule type pill (Domain / Keyword / App) -->
+    <Color x:Key="RuleBadgeSurfaceColor">#F3F4F6</Color>
+    <SolidColorBrush x:Key="RuleBadgeSurfaceBrush" Color="#F3F4F6" />
+
+    <!-- Active sub-tab text -->
+    <Color x:Key="TabActiveTextColor">#111827</Color>
+    <SolidColorBrush x:Key="TabActiveTextBrush" Color="#111827" />
+
+    <!-- Muted text: inactive sub-tabs, tray status line -->
+    <Color x:Key="MutedTextColor">#6B7280</Color>
+    <SolidColorBrush x:Key="MutedTextBrush" Color="#6B7280" />
+
+    <!-- Soft crimson hover behind destructive icon buttons -->
+    <Color x:Key="DangerHoverSurfaceColor">#FEE2E2</Color>
+    <SolidColorBrush x:Key="DangerHoverSurfaceBrush" Color="#FEE2E2" />
 
     <!-- Wpf.Ui theme resources re-pointed at the tokens -->
     <SolidColorBrush x:Key="ApplicationBackgroundBrush" Color="#F9FAFB" />
@@ -228,4 +266,15 @@
     <SolidColorBrush x:Key="SystemFillColorCriticalBrush" Color="#D92D20" />
     <SolidColorBrush x:Key="SystemFillColorCriticalBackgroundBrush" Color="#FEF3F2" />
     <SolidColorBrush x:Key="SystemFillColorAttentionBrush" Color="#1570EF" />
+    <SolidColorBrush x:Key="SolidBackgroundFillColorTertiaryBrush" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="ControlFillColorDefaultBrush" Color="#FFFFFF" />
+    <!-- Modals, flyouts, menus and drop-downs on the Sarim palette instead of Wpf.Ui's neutral charcoal -->
+    <SolidColorBrush x:Key="ContentDialogBackground" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="ContentDialogBorderBrush" Color="#E5E7EB" />
+    <SolidColorBrush x:Key="FlyoutBackground" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="FlyoutBorderBrush" Color="#E5E7EB" />
+    <SolidColorBrush x:Key="ContextMenuBackground" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="ContextMenuBorderBrush" Color="#E5E7EB" />
+    <SolidColorBrush x:Key="ComboBoxDropDownBackground" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="ComboBoxDropDownBorderBrush" Color="#E5E7EB" />
 </ResourceDictionary>

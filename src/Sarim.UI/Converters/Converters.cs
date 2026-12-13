@@ -21,6 +21,16 @@ public sealed class BoolToVisibilityConverter : IValueConverter
         (value is Visibility.Visible) ^ Invert;
 }
 
+/// <summary>True when every bound value equals the first (e.g. a preset's minutes and the chosen duration).</summary>
+public sealed class AllEqualConverter : IMultiValueConverter
+{
+    public object Convert(object[] values, Type targetType, object parameter, CultureInfo culture) =>
+        values.Length > 1 && values.All(v => Equals(v, values[0]));
+
+    public object[] ConvertBack(object value, Type[] targetTypes, object parameter, CultureInfo culture) =>
+        throw new NotSupportedException();
+}
+
 /// <summary>Visible when a count is zero (empty states for lists); collapsed otherwise.</summary>
 public sealed class ZeroToVisibilityConverter : IValueConverter
 {

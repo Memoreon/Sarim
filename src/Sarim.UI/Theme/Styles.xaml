@@ -27,6 +27,7 @@
     <conv:NullToVisibilityConverter x:Key="NullToCollapsed" />
     <conv:NullToVisibilityConverter x:Key="NullToVisible" Invert="True" />
     <conv:ZeroToVisibilityConverter x:Key="ZeroToVisible" />
+    <conv:AllEqualConverter x:Key="AllEqual" />
 
     <!-- Text ramp -->
     <Style x:Key="PageTitle" TargetType="TextBlock">
@@ -187,7 +188,7 @@
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="Card" Property="Background" Value="{DynamicResource CardBackgroundFillColorSecondaryBrush}" />
+                            <Setter TargetName="Card" Property="Background" Value="{DynamicResource LauncherCardHoverBrush}" />
                             <Setter TargetName="Card" Property="BorderBrush" Value="{DynamicResource BrandPrimaryBrush}" />
                         </Trigger>
                         <Trigger Property="IsPressed" Value="True">

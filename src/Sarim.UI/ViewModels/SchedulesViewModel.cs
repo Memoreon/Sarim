@@ -93,6 +93,9 @@ public sealed partial class SchedulesViewModel : ObservableObject
 
     /// <summary>The schedule list pane is shown only once a schedule exists, so an empty page has no dead column.</summary>
     public bool HasSchedules => Schedules.Count > 0;
+
+    /// <summary>A schedule switches a blocklist, so "New schedule" waits until one exists.</summary>
+    public bool HasBlockLists => BlockLists.Count > 0;
     public string EditorTitle => IsEditingNew ? L.T("Sched.New") : Selected?.Name ?? "";
 
     partial void OnSelectedChanged(ScheduleItem? value)
@@ -130,6 +133,7 @@ public sealed partial class SchedulesViewModel : ObservableObject
         foreach (var s in _app.Data.Schedules)
             Schedules.Add(new ScheduleItem(s, _app.Data.BlockListName(s.BlockListId)));
         OnPropertyChanged(nameof(HasSchedules));
+        OnPropertyChanged(nameof(HasBlockLists));
 
         if (!IsEditingNew)
             Selected = Schedules.FirstOrDefault(s => s.Id == selectedId) ?? Schedules.FirstOrDefault();
@@ -150,7 +154,9 @@ public sealed partial class SchedulesViewModel : ObservableObject
         NewScheduleCommand.NotifyCanExecuteChanged();
     }
 
-    [RelayCommand(CanExecute = nameof(IsConnected))]
+    private bool CanCreateSchedule() => IsConnected && HasBlockLists;
+
+    [RelayCommand(CanExecute = nameof(CanCreateSchedule))]
     private void NewSchedule()
     {
         Selected = null;

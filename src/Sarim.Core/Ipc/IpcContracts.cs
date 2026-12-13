@@ -79,6 +79,10 @@ public sealed record LockSummary(
     }
 }
 
+/// <param name="DataDirectory">
+/// The folder the service keeps its database and token in (a dev service runs on dev-data/). Null from services
+/// older than this field; see <see cref="ServiceStatusExtensions.DisplayDataDirectory"/>.
+/// </param>
 public sealed record ServiceStatus(
     string ServiceVersion,
     bool StrictEnforcementAllowed,
@@ -87,7 +91,8 @@ public sealed record ServiceStatus(
     IReadOnlyList<LockSummary> Locks,
     int BlockedAttemptsToday,
     DateTimeOffset ServerTimeUtc,
-    IReadOnlyList<BrowserHeartbeat> Browsers);
+    IReadOnlyList<BrowserHeartbeat> Browsers,
+    string? DataDirectory = null);
 
 /// <param name="Connected">A heartbeat arrived within the timeout, so the browser watchdog leaves it alone.</param>
 public sealed record BrowserHeartbeat(string Browser, bool Connected, DateTimeOffset? LastSeenUtc);

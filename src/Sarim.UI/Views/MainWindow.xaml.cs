@@ -203,6 +203,7 @@ public partial class MainWindow : FluentWindow
 
         var stateLabel = L.T(state.LabelKey());
         TrayStatus.Header = L.F("Tray.StatusFormat", stateLabel);
+        TrayStatusDot.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, accent);
         if (_shownState != state)
         {
             _shownState = state;

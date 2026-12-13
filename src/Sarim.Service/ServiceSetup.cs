@@ -79,6 +79,7 @@ public static class ServiceSetup
         services.AddSingleton(sp => new HeartbeatTracker(sp.GetRequiredService<ISystemClock>()));
         services.AddSingleton(_ => new AuthTokenStore(Path.Combine(dataDirectory, "auth.token")));
         services.AddSingleton<UnlockChallengeStore>();
+        services.AddSingleton(new ServiceDataLocation(dataDirectory));
         services.AddSingleton<CommandDispatcher>();
 
         services.AddHostedService<EnforcementWorker>();

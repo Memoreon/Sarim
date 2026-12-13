@@ -79,9 +79,11 @@
                 <ColumnDefinition Width="5*" />
             </Grid.ColumnDefinitions>
 
+            <!-- The schedule list sits on a card, like the Blocklists groups pane. -->
+            <Border Padding="12" Background="{DynamicResource SarimCardBrush}" BorderBrush="{DynamicResource SarimCardBorderBrush}"
+                    BorderThickness="1" CornerRadius="10" Visibility="{Binding HasSchedules, Converter={StaticResource BoolToVisible}}">
             <ui:ListView ItemsSource="{Binding Schedules}" SelectedItem="{Binding Selected}"
                          ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                         Visibility="{Binding HasSchedules, Converter={StaticResource BoolToVisible}}"
                          behaviors:KeyCommands.DeleteCommand="{Binding DeleteCommand}">
                 <ui:ListView.ItemTemplate>
                     <DataTemplate DataType="{x:Type vm:ScheduleItem}">
@@ -103,15 +105,22 @@
                     </DataTemplate>
                 </ui:ListView.ItemTemplate>
             </ui:ListView>
+            </Border>
 
-            <StackPanel Grid.Column="2" Margin="0,40,0,0" Visibility="{Binding HasEditor, Converter={StaticResource BoolToCollapsed}}">
-                <ui:SymbolIcon HorizontalAlignment="Left" FontSize="36" FlowDirection="LeftToRight" Foreground="{DynamicResource BrandPrimaryBrush}" Symbol="CalendarAdd24" />
-                <TextBlock Margin="0,12,0,0" Style="{StaticResource CardTitle}" FontSize="19" Text="{DynamicResource Sched.EmptyTitle}" />
-                <TextBlock Style="{StaticResource PageLead}" Text="{DynamicResource Sched.EmptyBody}" />
-                <TextBlock Margin="0,8,0,0" Style="{StaticResource SecondaryText}" Foreground="{DynamicResource WarningBadgeTextBrush}"
-                           Text="{DynamicResource Sched.NoListsBody}"
-                           Visibility="{Binding BlockLists.Count, Converter={StaticResource ZeroToVisible}}" />
-            </StackPanel>
+            <!-- Empty state: a centred card. With no blocklists yet it explains why and offers the way there. -->
+            <Border Grid.Column="2" MaxWidth="560" Margin="0,24,0,0" Padding="24" HorizontalAlignment="Center" VerticalAlignment="Top"
+                    Background="{DynamicResource SarimCardBrush}" BorderBrush="{DynamicResource SarimCardBorderBrush}" BorderThickness="1" CornerRadius="12"
+                    Visibility="{Binding HasEditor, Converter={StaticResource BoolToCollapsed}}">
+                <StackPanel>
+                    <ui:SymbolIcon HorizontalAlignment="Left" FontSize="36" FlowDirection="LeftToRight" Foreground="{DynamicResource BrandPrimaryBrush}" Symbol="CalendarAdd24" />
+                    <TextBlock Margin="0,12,0,0" Style="{StaticResource CardTitle}" FontSize="19" Text="{DynamicResource Sched.EmptyTitle}" />
+                    <TextBlock Style="{StaticResource PageLead}" Text="{DynamicResource Sched.EmptyBody}" />
+                    <StackPanel Margin="0,12,0,0" Visibility="{Binding HasBlockLists, Converter={StaticResource BoolToCollapsed}}">
+                        <TextBlock Style="{StaticResource SecondaryText}" Foreground="{DynamicResource WarningBadgeTextBrush}" Text="{DynamicResource Sched.NoListsBody}" />
+                        <ui:Button Margin="0,12,0,0" Click="OnGoToBlocklists" Content="{DynamicResource Sched.GoToLists}" Icon="{ui:SymbolIcon ShieldTask24}" />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
 
             <!--
                 Wpf.Ui's scroll bar floats over the content, so the editor keeps a gutter on the end edge (the left in

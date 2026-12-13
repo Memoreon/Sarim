@@ -11,6 +11,13 @@ public static class ServiceStatusExtensions
         status is not null &&
         !status.Locks.Any(l => l.IsEnforcing && (l.BlockListId is null || l.BlockListId == blockListId));
 
+    /// <summary>
+    /// The data folder to show in diagnostics: the one the running service reports, or the installed default
+    /// (%ProgramData%\Sarim) when the service is unreachable or doesn't report one.
+    /// </summary>
+    public static string DisplayDataDirectory(this ServiceStatus? status) =>
+        string.IsNullOrWhiteSpace(status?.DataDirectory) ? SarimPaths.DataDirectory : status.DataDirectory;
+
     /// <summary>The enforcing lock that ends last; open-ended locks (Restart, untimed Random-Text) count as longest.</summary>
     public static LockSummary? LongestEnforcingLock(this ServiceStatus? status) =>
         status?.Locks.Where(l => l.IsEnforcing)

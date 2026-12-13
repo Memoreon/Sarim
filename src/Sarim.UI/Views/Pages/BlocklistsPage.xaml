@@ -20,29 +20,40 @@
         <!-- A rule: its kind, then the value as an LTR island (domains, URL patterns, .exe names and paths). -->
         <DataTemplate x:Key="RuleRow" DataType="{x:Type vm:RuleItem}">
             <!-- Delete on the focused row's remove button removes the rule (same command, same lock rules). -->
-            <Border Margin="0,0,0,4" Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
+            <Border Margin="0,0,0,6" Padding="12,6" Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
                     BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="8"
                     behaviors:KeyCommands.DeleteCommand="{Binding DataContext.RemoveRuleCommand, RelativeSource={RelativeSource AncestorType=Page}}"
                     behaviors:KeyCommands.DeleteCommandParameter="{Binding}">
                 <Grid>
                     <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="Auto" MinWidth="128" />
+                        <ColumnDefinition Width="72" />
+                        <ColumnDefinition Width="12" />
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
-                    <TextBlock Margin="16,0,12,0" VerticalAlignment="Center" Style="{StaticResource Caption}" Text="{Binding Kind}" />
-                    <TextBlock Grid.Column="1" Margin="0,12" VerticalAlignment="Center" Style="{StaticResource LtrToken}"
+                    <!-- Rule type as a fixed-width pill, so the values line up in one column. -->
+                    <Border Padding="6,2" VerticalAlignment="Center" Background="{DynamicResource RuleBadgeSurfaceBrush}" CornerRadius="999">
+                        <TextBlock HorizontalAlignment="Center" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                   Text="{Binding Kind}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Kind}" />
+                    </Border>
+                    <TextBlock Grid.Column="2" VerticalAlignment="Center" Style="{StaticResource LtrToken}"
                                Text="{Binding Value}" ToolTip="{Binding Value}"
                                behaviors:CopyableText.IsEnabled="True" />
+                    <!-- Neutral at rest, muted crimson trash icon, soft crimson wash on hover. -->
                     <ui:Button
-                        Grid.Column="2"
-                        Margin="8,4"
+                        Grid.Column="3"
+                        Margin="8,0,0,0"
                         Appearance="Transparent"
+                        MouseOverBackground="{DynamicResource DangerHoverSurfaceBrush}"
+                        PressedBackground="{DynamicResource DangerHoverSurfaceBrush}"
                         AutomationProperties.Name="{DynamicResource Lists.RemoveRule}"
                         Command="{Binding DataContext.RemoveRuleCommand, RelativeSource={RelativeSource AncestorType=Page}}"
                         CommandParameter="{Binding}"
-                        Icon="{ui:SymbolIcon Delete24}"
-                        ToolTip="{DynamicResource Lists.RemoveRule}" />
+                        ToolTip="{DynamicResource Lists.RemoveRule}">
+                        <ui:Button.Icon>
+                            <ui:SymbolIcon Foreground="{DynamicResource StrictLockBrush}" Symbol="Delete24" />
+                        </ui:Button.Icon>
+                    </ui:Button>
                 </Grid>
             </Border>
         </DataTemplate>
@@ -62,6 +73,23 @@
                 </DockPanel>
             </Border>
         </DataTemplate>
+        <!--
+            Sub-tab header: bright text and a 2px emerald bar under the selected tab, muted text on the other one.
+            Lives inside the header content, so Wpf.Ui's TabItem template is left alone.
+        -->
+        <Style x:Key="SubTabHeader" TargetType="Border">
+            <Setter Property="Padding" Value="2,0,2,6" />
+            <Setter Property="BorderThickness" Value="0,0,0,2" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+            <Setter Property="TextElement.Foreground" Value="{DynamicResource MutedTextBrush}" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=TabItem}}" Value="True">
+                    <Setter Property="BorderBrush" Value="{DynamicResource BrandPrimaryBrush}" />
+                    <Setter Property="TextElement.Foreground" Value="{DynamicResource TabActiveTextBrush}" />
+                    <Setter Property="TextElement.FontWeight" Value="SemiBold" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
     </Page.Resources>
 
     <!--
@@ -88,12 +116,12 @@
         -->
         <Grid Grid.Row="1" Margin="0,24,0,0">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition>
+                <!-- MaxWidth drops to 220 on narrow windows (code-behind), so the editor keeps its room. -->
+                <ColumnDefinition x:Name="GroupsColumn">
                     <ColumnDefinition.Style>
                         <Style TargetType="ColumnDefinition">
                             <Setter Property="Width" Value="2*" />
-                            <Setter Property="MinWidth" Value="240" />
-                            <Setter Property="MaxWidth" Value="300" />
+                            <Setter Property="MinWidth" Value="200" />
                             <Style.Triggers>
                                 <DataTrigger Binding="{Binding HasLists}" Value="False">
                                     <Setter Property="Width" Value="0" />
@@ -164,7 +192,7 @@
             <!-- Empty state: no groups yet. Both steps spelled out, with the create box right inside step 1. -->
             <ScrollViewer Grid.Column="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
                           Visibility="{Binding HasLists, Converter={StaticResource BoolToCollapsed}}">
-                <Border MaxWidth="640" Margin="0,0,20,0" Padding="24" HorizontalAlignment="Left" VerticalAlignment="Top" Style="{StaticResource SaudiCard}">
+                <Border MaxWidth="640" Margin="0,0,20,0" Padding="24" HorizontalAlignment="Center" VerticalAlignment="Top" Style="{StaticResource SaudiCard}">
                     <StackPanel>
                         <ui:SymbolIcon HorizontalAlignment="Left" FontSize="36" FlowDirection="LeftToRight" Foreground="{DynamicResource BrandPrimaryBrush}" Symbol="ShieldAdd24" />
                         <TextBlock Margin="0,12,0,0" Style="{StaticResource CardTitle}" FontSize="19" Text="{DynamicResource Lists.EmptyTitle}" />
@@ -226,11 +254,28 @@
                         <TextBlock Style="{StaticResource EditorTitle}" Text="{Binding Selected.Name}" />
                         <TextBlock Margin="0,2,0,0" Style="{StaticResource Caption}" Text="{DynamicResource Lists.Step2Short}" />
                         <ui:ToggleSwitch Margin="0,8,0,0" Command="{Binding ToggleEnabledCommand}"
-                                         Content="{DynamicResource Lists.BlockingNow}" IsChecked="{Binding Selected.Enabled, Mode=OneWay}" />
+                                         Content="{DynamicResource Lists.BlockingNow}" IsChecked="{Binding Selected.Enabled, Mode=OneWay}"
+                                         Visibility="{Binding IsSelectedLocked, Converter={StaticResource BoolToCollapsed}}" />
+                        <!--
+                            Under a lock the switch can't be used, but it must still read "on": the crimson track stays
+                            visible at 55% instead of Wpf.Ui's grey disabled look.
+                        -->
+                        <ui:ToggleSwitch Margin="0,8,0,0" Command="{Binding ToggleEnabledCommand}"
+                                         Content="{DynamicResource Lists.BlockingNow}" IsChecked="{Binding Selected.Enabled, Mode=OneWay}"
+                                         Visibility="{Binding IsSelectedLocked, Converter={StaticResource BoolToVisible}}">
+                            <ui:ToggleSwitch.Resources>
+                                <SolidColorBrush x:Key="ToggleSwitchFillOnDisabled" Opacity="0.55" Color="{DynamicResource StrictLockColor}" />
+                                <SolidColorBrush x:Key="ToggleSwitchStrokeOnDisabled" Opacity="0.55" Color="{DynamicResource StrictLockColor}" />
+                                <SolidColorBrush x:Key="ToggleSwitchKnobFillOnDisabled" Color="#FFFFFF" />
+                            </ui:ToggleSwitch.Resources>
+                        </ui:ToggleSwitch>
                     </StackPanel>
-                    <StackPanel Grid.Column="1" VerticalAlignment="Top" Orientation="Horizontal">
-                        <ui:Button MinWidth="96" Command="{Binding RenameListCommand}" Content="{DynamicResource Common.Rename}" Icon="{ui:SymbolIcon Rename24}" />
-                        <ui:Button Margin="8,0,0,0" MinWidth="88" Command="{Binding DeleteListCommand}" Content="{DynamicResource Common.Delete}" Icon="{ui:SymbolIcon Delete24}" />
+                    <!-- 12px from the title; icon-only (with tooltips) on narrow windows, see code-behind. -->
+                    <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Top" Orientation="Horizontal">
+                        <ui:Button x:Name="RenameButton" MinWidth="96" Command="{Binding RenameListCommand}" Content="{DynamicResource Common.Rename}"
+                                   Icon="{ui:SymbolIcon Rename24}" AutomationProperties.Name="{DynamicResource Common.Rename}" ToolTip="{DynamicResource Common.Rename}" />
+                        <ui:Button x:Name="DeleteButton" Margin="8,0,0,0" MinWidth="88" Command="{Binding DeleteListCommand}" Content="{DynamicResource Common.Delete}"
+                                   Icon="{ui:SymbolIcon Delete24}" AutomationProperties.Name="{DynamicResource Common.Delete}" ToolTip="{DynamicResource Common.Delete}" />
                     </StackPanel>
                 </Grid>
 
@@ -246,10 +291,13 @@
                 <TabControl Grid.Row="2" Margin="0,16,0,0">
                     <TabItem>
                         <TabItem.Header>
-                            <StackPanel Orientation="Horizontal">
-                                <ui:SymbolIcon Margin="0,0,6,0" FlowDirection="LeftToRight" Symbol="Globe24" />
-                                <TextBlock Text="{DynamicResource Lists.TabWeb}" />
-                            </StackPanel>
+                            <Border Style="{StaticResource SubTabHeader}">
+                                <StackPanel Orientation="Horizontal">
+                                    <ui:SymbolIcon Margin="0,0,6,0" FlowDirection="LeftToRight" Symbol="Globe24"
+                                                   Foreground="{Binding (TextElement.Foreground), RelativeSource={RelativeSource AncestorType=Border}}" />
+                                    <TextBlock Text="{DynamicResource Lists.TabWeb}" />
+                                </StackPanel>
+                            </Border>
                         </TabItem.Header>
                         <DockPanel Margin="0,16,0,0">
                             <StackPanel DockPanel.Dock="Top">
@@ -286,10 +334,13 @@
                     </TabItem>
                     <TabItem>
                         <TabItem.Header>
-                            <StackPanel Orientation="Horizontal">
-                                <ui:SymbolIcon Margin="0,0,6,0" FlowDirection="LeftToRight" Symbol="Apps24" />
-                                <TextBlock Text="{DynamicResource Lists.TabApps}" />
-                            </StackPanel>
+                            <Border Style="{StaticResource SubTabHeader}">
+                                <StackPanel Orientation="Horizontal">
+                                    <ui:SymbolIcon Margin="0,0,6,0" FlowDirection="LeftToRight" Symbol="Apps24"
+                                                   Foreground="{Binding (TextElement.Foreground), RelativeSource={RelativeSource AncestorType=Border}}" />
+                                    <TextBlock Text="{DynamicResource Lists.TabApps}" />
+                                </StackPanel>
+                            </Border>
                         </TabItem.Header>
                         <DockPanel Margin="0,16,0,0">
                             <StackPanel DockPanel.Dock="Top">

@@ -84,17 +84,17 @@ public sealed partial class LockWizardViewModel : ObservableObject
     public partial bool RandomTextAlsoTimed { get; set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(DurationLabel), nameof(DurationOutOfRange))]
+    [NotifyPropertyChangedFor(nameof(DurationLabel), nameof(DurationOutOfRange), nameof(DurationMinutes))]
     [NotifyCanExecuteChangedFor(nameof(NextCommand))]
     public partial double? Days { get; set; } = 0;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(DurationLabel), nameof(DurationOutOfRange))]
+    [NotifyPropertyChangedFor(nameof(DurationLabel), nameof(DurationOutOfRange), nameof(DurationMinutes))]
     [NotifyCanExecuteChangedFor(nameof(NextCommand))]
     public partial double? Hours { get; set; } = 1;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(DurationLabel), nameof(DurationOutOfRange))]
+    [NotifyPropertyChangedFor(nameof(DurationLabel), nameof(DurationOutOfRange), nameof(DurationMinutes))]
     [NotifyCanExecuteChangedFor(nameof(NextCommand))]
     public partial double? Minutes { get; set; } = 0;
 
@@ -136,6 +136,9 @@ public sealed partial class LockWizardViewModel : ObservableObject
     public bool ShowsDuration => Kind == WizardLockKind.Timer || (Kind == WizardLockKind.RandomText && RandomTextAlsoTimed);
 
     public TimeSpan Duration => TimeSpan.FromDays(Days ?? 0) + TimeSpan.FromHours(Hours ?? 0) + TimeSpan.FromMinutes(Minutes ?? 0);
+
+    /// <summary>The chosen duration in whole minutes; the preset chip with the same length is highlighted.</summary>
+    public int DurationMinutes => (int)Math.Round(Duration.TotalMinutes);
 
     public string DurationLabel => Duration > TimeSpan.Zero ? L.Words(Duration) : L.T("Wiz.ChooseHowLong");
 

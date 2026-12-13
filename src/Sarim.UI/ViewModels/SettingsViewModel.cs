@@ -7,6 +7,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Sarim.Core;
 using Sarim.Core.Globalization;
+using Sarim.Core.Ipc;
 using Sarim.Core.Models;
 using Sarim.UI.Services;
 using Sarim.UI.Theme;
@@ -222,7 +223,7 @@ public sealed partial class SettingsViewModel : ObservableObject
             new(L.T("Diag.Enforcement"), mode),
             new(L.T("Diag.Web"), status is null ? L.T("Diag.Unknown") : L.T(status.WebBlockActive ? "Diag.On" : "Diag.Off")),
             new(L.T("Diag.App"), L.F("Diag.AppVersion", L.Ltr(AppVersion), build)),
-            new(L.T("Diag.Data"), SarimPaths.DataDirectory, IsTechnical: true),
+            new(L.T("Diag.Data"), status.DisplayDataDirectory(), IsTechnical: true),
             new(L.T("Diag.Kill"), L.T(File.Exists(SarimPaths.DevBypassFlagPath) ? "Diag.FlagPresent" : "Diag.FlagAbsent")),
         };
 
@@ -288,7 +289,8 @@ public sealed partial class SettingsViewModel : ObservableObject
     [RelayCommand]
     private void OpenDataFolder()
     {
-        if (Directory.Exists(SarimPaths.DataDirectory)) OpenInExplorer(SarimPaths.DataDirectory);
+        var folder = _app.Monitor.Status.DisplayDataDirectory(); // the folder the running service really uses
+        if (Directory.Exists(folder)) OpenInExplorer(folder);
         else _app.Feedback.Info(L.T("Set.NoData"), L.T("Set.NoDataBody"));
     }
 

@@ -11,7 +11,7 @@
     d:DataContext="{d:DesignInstance Type=vm:UnlockViewModel}"
     mc:Ignorable="d"
     Foreground="{DynamicResource TextFillColorPrimaryBrush}"
-    Background="{DynamicResource ApplicationBackgroundBrush}"
+    Background="{DynamicResource SarimCanvasBrush}"
     FontFamily="{DynamicResource AppArabicFont}"
     FlowDirection="{Binding FlowDirection, Source={x:Static services:LocalizationService.Instance}}"
     Language="{Binding XmlLanguage, Source={x:Static services:LocalizationService.Instance}}"

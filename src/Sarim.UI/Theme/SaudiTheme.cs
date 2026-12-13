@@ -42,7 +42,7 @@ public static class SaudiTheme
         ApplicationThemeManager.Changed += (theme, _) => ApplyOverlay(theme);
         // Windows opened later (wizard, unlock, picker) get Wpf.Ui's neutral background on load; re-pin them too.
         EventManager.RegisterClassHandler(typeof(Window), FrameworkElement.LoadedEvent, new RoutedEventHandler((sender, _) =>
-            ((Window)sender).SetResourceReference(Window.BackgroundProperty, "AppCanvasBrush")));
+            ((Window)sender).SetResourceReference(Window.BackgroundProperty, "SarimCanvasBrush")));
         SystemEvents.SessionSwitch += (_, e) =>
         {
             if (e.Reason == SessionSwitchReason.SessionUnlock)
@@ -105,7 +105,7 @@ public static class SaudiTheme
     private static void PinWindowCanvas()
     {
         foreach (Window window in Application.Current.Windows)
-            window.SetResourceReference(Window.BackgroundProperty, "AppCanvasBrush");
+            window.SetResourceReference(Window.BackgroundProperty, "SarimCanvasBrush");
     }
 
     /// <summary>

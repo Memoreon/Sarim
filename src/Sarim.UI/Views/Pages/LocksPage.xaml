@@ -92,8 +92,10 @@
                     <DockPanel>
                         <ContentPresenter DockPanel.Dock="Bottom" ContentTemplate="{StaticResource LockKindCue}" />
                         <StackPanel>
-                            <ui:SymbolIcon HorizontalAlignment="Left" FontSize="22" FlowDirection="LeftToRight" Foreground="{DynamicResource BrandPrimaryBrush}" Symbol="Timer24" />
-                            <TextBlock Margin="0,8,0,4" Style="{StaticResource CardTitle}" Text="{DynamicResource Locks.KindTimer}" />
+                            <Border Width="36" Height="36" HorizontalAlignment="Left" CornerRadius="8" FlowDirection="LeftToRight" Background="{DynamicResource FeaturedTileEmeraldSurfaceBrush}">
+                                <ui:SymbolIcon HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="20" Foreground="{DynamicResource BrandPrimaryBrush}" Symbol="Timer24" />
+                            </Border>
+                            <TextBlock Margin="0,10,0,4" Style="{StaticResource CardTitle}" Text="{DynamicResource Locks.KindTimer}" />
                             <TextBlock Style="{StaticResource SecondaryText}" Text="{DynamicResource Locks.KindTimerBody}" />
                         </StackPanel>
                     </DockPanel>
@@ -103,8 +105,10 @@
                     <DockPanel>
                         <ContentPresenter DockPanel.Dock="Bottom" ContentTemplate="{StaticResource LockKindCue}" />
                         <StackPanel>
-                            <ui:SymbolIcon HorizontalAlignment="Left" FontSize="22" FlowDirection="LeftToRight" Foreground="{DynamicResource BrandPrimaryBrush}" Symbol="Keyboard24" />
-                            <TextBlock Margin="0,8,0,4" Style="{StaticResource CardTitle}" Text="{DynamicResource Locks.KindRandom}" />
+                            <Border Width="36" Height="36" HorizontalAlignment="Left" CornerRadius="8" FlowDirection="LeftToRight" Background="{DynamicResource FeaturedTileLavenderSurfaceBrush}">
+                                <ui:SymbolIcon HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="20" Foreground="{DynamicResource HeritageLavenderBrush}" Symbol="Keyboard24" />
+                            </Border>
+                            <TextBlock Margin="0,10,0,4" Style="{StaticResource CardTitle}" Text="{DynamicResource Locks.KindRandom}" />
                             <TextBlock Style="{StaticResource SecondaryText}" Text="{DynamicResource Locks.KindRandomBody}" />
                         </StackPanel>
                     </DockPanel>
@@ -115,8 +119,10 @@
                         <ContentPresenter DockPanel.Dock="Bottom" ContentTemplate="{StaticResource LockKindCue}" />
                         <StackPanel>
                             <!-- A clockwise arrow stands for clock time, which doesn't reverse in RTL: kept unmirrored. -->
-                            <ui:SymbolIcon HorizontalAlignment="Left" FontSize="22" FlowDirection="LeftToRight" Foreground="{DynamicResource BrandPrimaryBrush}" Symbol="ArrowClockwise24" />
-                            <TextBlock Margin="0,8,0,4" Style="{StaticResource CardTitle}" Text="{DynamicResource Locks.KindRestart}" />
+                            <Border Width="36" Height="36" HorizontalAlignment="Left" CornerRadius="8" FlowDirection="LeftToRight" Background="{DynamicResource FeaturedTileGoldSurfaceBrush}">
+                                <ui:SymbolIcon HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="20" Foreground="{DynamicResource HeritageGoldBrush}" Symbol="ArrowClockwise24" />
+                            </Border>
+                            <TextBlock Margin="0,10,0,4" Style="{StaticResource CardTitle}" Text="{DynamicResource Locks.KindRestart}" />
                             <TextBlock Style="{StaticResource SecondaryText}" Text="{DynamicResource Locks.KindRestartBody}" />
                         </StackPanel>
                     </DockPanel>

@@ -21,8 +21,9 @@
         <Style x:Key="SessionPill" TargetType="Border" BasedOn="{StaticResource StatusPill}">
             <Setter Property="Background" Value="{DynamicResource SurfaceSubtleBrush}" />
             <Style.Triggers>
+                <!-- Ready is a calm emerald tint; Khuzama lavender stays reserved for the browser-extension tile. -->
                 <DataTrigger Binding="{Binding State}" Value="Ready">
-                    <Setter Property="Background" Value="{DynamicResource HeritageLavenderBadgeSurfaceBrush}" />
+                    <Setter Property="Background" Value="{DynamicResource EmeraldTintSurfaceBrush}" />
                 </DataTrigger>
                 <DataTrigger Binding="{Binding State}" Value="Protected">
                     <Setter Property="Background" Value="{DynamicResource SuccessBadgeSurfaceBrush}" />
@@ -39,7 +40,7 @@
             <Setter Property="TextElement.Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
             <Style.Triggers>
                 <DataTrigger Binding="{Binding State}" Value="Ready">
-                    <Setter Property="TextElement.Foreground" Value="{DynamicResource HeritageLavenderBrush}" />
+                    <Setter Property="TextElement.Foreground" Value="{DynamicResource ReadyBadgeTextBrush}" />
                 </DataTrigger>
                 <DataTrigger Binding="{Binding State}" Value="Protected">
                     <Setter Property="TextElement.Foreground" Value="{DynamicResource SuccessBadgeTextBrush}" />
@@ -67,7 +68,7 @@
     </Page.Resources>
 
     <ScrollViewer behaviors:PageScrollHost.IsEnabled="True" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-        <StackPanel Style="{StaticResource PageColumn}">
+        <StackPanel Margin="40,20,40,20" Style="{StaticResource PageColumn}">
 
             <!-- Hero: what's locked and for how long. Crimson only while a strict lock is enforcing. -->
             <Border x:Name="Hero" CornerRadius="{StaticResource HeroCornerRadius}" BorderThickness="1">
@@ -105,7 +106,7 @@
                         </Rectangle.Style>
                     </Rectangle>
 
-                    <Grid Margin="24,26,24,24">
+                    <Grid Margin="24,20,24,20">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="Auto" />
@@ -122,7 +123,7 @@
                                     <TextBlock Style="{StaticResource StatusPillText}" Text="{Binding StateLabel}" />
                                 </StackPanel>
                             </Border>
-                            <TextBlock Margin="0,16,0,0" FontSize="17" FontWeight="SemiBold" LineHeight="26" Style="{StaticResource BodyText}"
+                            <TextBlock Margin="0,12,0,0" FontSize="17" FontWeight="SemiBold" LineHeight="26" Style="{StaticResource BodyText}"
                                        Text="{Binding HeroLine}" />
                             <TextBlock Margin="0,6,0,0" Text="{Binding HeroFigure}" Visibility="{Binding HeroFigure, Converter={StaticResource NullToCollapsed}}">
                                 <TextBlock.Style>
@@ -140,7 +141,7 @@
                                     </Style>
                                 </TextBlock.Style>
                             </TextBlock>
-                            <TextBlock Margin="0,8,0,0" Style="{StaticResource PageLead}" Text="{Binding HeroDetail}" />
+                            <TextBlock Margin="0,4,0,0" MaxWidth="900" Style="{StaticResource PageLead}" Text="{Binding HeroDetail}" />
                         </StackPanel>
                         <!-- Emblem badge: 48x48 emerald tile (crimson while locked, neutral while offline). -->
                         <Border Grid.Column="1" Width="48" Height="48" Margin="24,0,0,0" VerticalAlignment="Top"
@@ -182,8 +183,8 @@
             </Border>
 
             <!-- Live status -->
-            <UniformGrid Margin="0,16,0,0" Columns="3">
-                <Border Margin="0,0,8,0" Style="{StaticResource SaudiCard}">
+            <UniformGrid Margin="0,12,0,0" Columns="3">
+                <Border Margin="0,0,8,0" Padding="16,12" Style="{StaticResource SaudiCard}">
                     <StackPanel>
                         <StackPanel Orientation="Horizontal">
                             <Border Style="{StaticResource FeaturedTile}" Background="{DynamicResource FeaturedTileEmeraldSurfaceBrush}">
@@ -191,11 +192,11 @@
                             </Border>
                             <TextBlock Margin="12,0,0,0" VerticalAlignment="Center" Style="{StaticResource SecondaryText}" Text="{DynamicResource Dash.StatLocks}" />
                         </StackPanel>
-                        <TextBlock Margin="0,12,0,0" Style="{StaticResource StatFigure}" Text="{Binding ActiveLockCount}" />
+                        <TextBlock Margin="0,6,0,0" Style="{StaticResource StatFigure}" Text="{Binding ActiveLockCount}" />
                         <TextBlock Style="{StaticResource Caption}" Text="{Binding ActiveLockCaption}" />
                     </StackPanel>
                 </Border>
-                <Border Margin="4,0,4,0" Style="{StaticResource SaudiCard}">
+                <Border Margin="4,0,4,0" Padding="16,12" Style="{StaticResource SaudiCard}">
                     <StackPanel>
                         <StackPanel Orientation="Horizontal">
                             <Border Style="{StaticResource FeaturedTile}" Background="{DynamicResource FeaturedTileGoldSurfaceBrush}">
@@ -203,11 +204,11 @@
                             </Border>
                             <TextBlock Margin="12,0,0,0" VerticalAlignment="Center" Style="{StaticResource SecondaryText}" Text="{DynamicResource Dash.StatBlocked}" />
                         </StackPanel>
-                        <TextBlock Margin="0,12,0,0" Style="{StaticResource StatFigure}" Text="{Binding BlockedToday}" />
+                        <TextBlock Margin="0,6,0,0" Style="{StaticResource StatFigure}" Text="{Binding BlockedToday}" />
                         <TextBlock Style="{StaticResource Caption}" Text="{Binding WebBlockText}" />
                     </StackPanel>
                 </Border>
-                <Border Margin="8,0,0,0" Style="{StaticResource SaudiCard}">
+                <Border Margin="8,0,0,0" Padding="16,12" Style="{StaticResource SaudiCard}">
                     <StackPanel>
                         <StackPanel Orientation="Horizontal">
                             <Border Style="{StaticResource FeaturedTile}" Background="{DynamicResource FeaturedTileLavenderSurfaceBrush}">
@@ -215,14 +216,15 @@
                             </Border>
                             <TextBlock Margin="12,0,0,0" VerticalAlignment="Center" Style="{StaticResource SecondaryText}" Text="{DynamicResource Dash.StatBrowsers}" />
                         </StackPanel>
-                        <TextBlock Margin="0,12,0,0" Style="{StaticResource StatFigure}" Text="{Binding BrowsersConnected}" />
+                        <TextBlock Margin="0,6,0,0" Style="{StaticResource StatFigure}" Text="{Binding BrowsersConnected}" />
                         <TextBlock Style="{StaticResource Caption}" Text="{Binding BrowsersCaption}" />
                     </StackPanel>
                 </Border>
             </UniformGrid>
 
             <!-- Quick start -->
-            <TextBlock Style="{StaticResource SectionTitle}" Text="{DynamicResource Dash.QuickStart}" />
+            <!-- Tighter section rhythm so the idle dashboard fits a 900px-tall window without scrolling. -->
+            <TextBlock Margin="0,14,0,8" Style="{StaticResource SectionTitle}" Text="{DynamicResource Dash.QuickStart}" />
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
@@ -230,7 +232,7 @@
                     <ColumnDefinition Width="*" />
                 </Grid.ColumnDefinitions>
 
-                <Border Padding="20" Style="{StaticResource SaudiCard}">
+                <Border Padding="16" Style="{StaticResource SaudiCard}">
                     <StackPanel>
                         <StackPanel Orientation="Horizontal">
                             <Border Style="{StaticResource FeaturedTile}" Background="{DynamicResource FeaturedTileEmeraldSurfaceBrush}">
@@ -238,7 +240,7 @@
                             </Border>
                             <TextBlock Margin="12,0,0,0" VerticalAlignment="Center" Style="{StaticResource CardTitle}" Text="{DynamicResource Dash.SessionTitle}" />
                         </StackPanel>
-                        <TextBlock Margin="0,8,0,16" Style="{StaticResource SecondaryText}" Text="{DynamicResource Dash.SessionBody}" />
+                        <TextBlock Margin="0,8,0,12" Style="{StaticResource SecondaryText}" Text="{DynamicResource Dash.SessionBody}" />
                         <Grid>
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />
@@ -286,7 +288,7 @@
                     </StackPanel>
                 </Border>
 
-                <Border Grid.Column="2" Padding="20" Style="{StaticResource SaudiCard}">
+                <Border Grid.Column="2" Padding="16" Style="{StaticResource SaudiCard}">
                     <StackPanel>
                         <StackPanel Orientation="Horizontal">
                             <!-- Bisht gold / amber, so it reads apart from the emerald focus-session card. -->
@@ -296,7 +298,7 @@
                             </Border>
                             <TextBlock Margin="12,0,0,0" VerticalAlignment="Center" Style="{StaticResource CardTitle}" Text="{DynamicResource Dash.FreezeTitle}" />
                         </StackPanel>
-                        <TextBlock Margin="0,8,0,16" Style="{StaticResource SecondaryText}" Text="{DynamicResource Dash.FreezeBody}" />
+                        <TextBlock Margin="0,8,0,12" Style="{StaticResource SecondaryText}" Text="{DynamicResource Dash.FreezeBody}" />
                         <ui:Button
                             MinWidth="132"
                             Padding="16,8"
@@ -306,6 +308,7 @@
                             BorderThickness="1"
                             Foreground="{DynamicResource HeritageGoldBadgeTextBrush}"
                             MouseOverBackground="{DynamicResource FreezeTintHoverBrush}"
+                            MouseOverBorderBrush="{DynamicResource FreezeHoverBorderBrush}"
                             PressedBackground="{DynamicResource FreezeTintPressedBrush}"
                             Command="{Binding StartFrozenTurkeyCommand}"
                             Content="{DynamicResource Dash.FreezeButton}"
@@ -315,7 +318,7 @@
             </Grid>
 
             <!-- Active locks -->
-            <TextBlock Style="{StaticResource SectionTitle}" Text="{DynamicResource Dash.ActiveLocks}" />
+            <TextBlock Margin="0,14,0,8" Style="{StaticResource SectionTitle}" Text="{DynamicResource Dash.ActiveLocks}" />
             <TextBlock Style="{StaticResource SecondaryText}"
                        Text="{DynamicResource Dash.NoLocks}"
                        Visibility="{Binding HasLocks, Converter={StaticResource BoolToCollapsed}}" />

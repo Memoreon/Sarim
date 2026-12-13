@@ -111,10 +111,11 @@ public static class L
     public static string Ltr(string token) => Loc.IsArabic ? "‪" + token + "‬" : token;
 
     /// <summary>
-    /// A user-entered name (blocklist, schedule) inside a localized sentence, isolated (FSI … PDI) so an Arabic
-    /// name never reorders an English sentence's digits and punctuation, nor an English name an Arabic one.
+    /// A user-entered name (blocklist, schedule) inside a localized sentence: FSI … PDI plus a mark of the UI
+    /// direction on each side (see <see cref="BidiText.Isolate"/>), so an Arabic name never reorders an English
+    /// sentence's digits and punctuation, nor an English name an Arabic one.
     /// </summary>
-    public static string Name(string? name) => BidiText.Isolate(name);
+    public static string Name(string? name) => BidiText.Isolate(name, Loc.IsRightToLeft);
 
     /// <summary>Western-digit integer.</summary>
     public static string N(long value) => value.ToString("N0", Loc.Culture);

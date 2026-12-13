@@ -78,17 +78,23 @@ public sealed partial class BlocklistsViewModel : ObservableObject
     }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasSelection), nameof(ShowChooseGroup))]
+    [NotifyPropertyChangedFor(nameof(HasSelection), nameof(ShowChooseGroup), nameof(IsSelectedLocked))]
     [NotifyCanExecuteChangedFor(nameof(RenameListCommand), nameof(DeleteListCommand), nameof(ToggleEnabledCommand),
         nameof(AddWebRuleCommand), nameof(AddAppRuleCommand), nameof(PickRunningAppCommand), nameof(BrowseForAppCommand), nameof(RemoveRuleCommand))]
     public partial BlockListItem? Selected { get; set; }
 
-    [ObservableProperty] public partial bool IsConnected { get; private set; }
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsSelectedLocked))]
+    public partial bool IsConnected { get; private set; }
 
     /// <summary>Rename, pause, delete and rule removal are allowed only when no enforcing lock covers the list.</summary>
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(RenameListCommand), nameof(DeleteListCommand), nameof(ToggleEnabledCommand), nameof(RemoveRuleCommand))]
+    [NotifyPropertyChangedFor(nameof(IsSelectedLocked))]
     public partial bool IsSelectedEditable { get; private set; }
+
+    /// <summary>The selected group is covered by an enforcing lock (connected, so not merely unreachable).</summary>
+    public bool IsSelectedLocked => IsConnected && Selected is not null && !IsSelectedEditable;
 
     [ObservableProperty] public partial string LockNotice { get; private set; } = "";
 

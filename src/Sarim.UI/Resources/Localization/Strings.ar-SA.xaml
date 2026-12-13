@@ -227,6 +227,7 @@
     <sys:String x:Key="Sched.New">جدول زمني جديد</sys:String>
     <sys:String x:Key="Sched.EmptyTitle">لم تختر جدولًا زمنيًا</sys:String>
     <sys:String x:Key="Sched.EmptyBody">اختر «جدول زمني جديد» لحجب قائمة في الأوقات نفسها كل أسبوع، مثل ساعات الدوام أو أوقات السهر.</sys:String>
+    <sys:String x:Key="Sched.GoToLists">الانتقال إلى قوائم الحجب</sys:String>
     <sys:String x:Key="Sched.NoListsBody">أنشئ قائمة حجب أولًا، فالجدول الزمني يفعّل قائمة ويوقفها.</sys:String>
     <sys:String x:Key="Sched.Name">الاسم</sys:String>
     <sys:String x:Key="Sched.NameA11y">اسم الجدول</sys:String>

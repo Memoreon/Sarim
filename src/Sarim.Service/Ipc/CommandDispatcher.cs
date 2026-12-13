@@ -11,6 +11,9 @@ using Microsoft.Data.Sqlite;
 
 namespace Sarim.Service.Ipc;
 
+/// <summary>The resolved data folder this service instance runs on (reported in <c>status.get</c>).</summary>
+public sealed record ServiceDataLocation(string DataDirectory);
+
 public interface IIpcRequestHandler
 {
     Task<IpcResponse> HandleAsync(IpcRequest request, CancellationToken cancellationToken);
@@ -23,7 +26,8 @@ public interface IIpcRequestHandler
 /// </summary>
 public sealed class CommandDispatcher(BlockListRepository blockLists, ScheduleRepository schedules, LockRepository locks,
     LogRepository logs, SettingsRepository settings, EnforcementEngine engine, ISystemClock clock, ISystemEnvironmentGuard guard,
-    UnlockChallengeStore challenges, HeartbeatTracker heartbeats, TimeZoneInfo timeZone, ILogger<CommandDispatcher> logger) : IIpcRequestHandler
+    UnlockChallengeStore challenges, HeartbeatTracker heartbeats, TimeZoneInfo timeZone, ILogger<CommandDispatcher> logger,
+    ServiceDataLocation? dataLocation = null) : IIpcRequestHandler
 {
     private static readonly TimeSpan MaxLockDuration = TimeSpan.FromDays(366);
     private static readonly string ServiceVersion =
@@ -94,7 +98,8 @@ public sealed class CommandDispatcher(BlockListRepository blockLists, ScheduleRe
             snapshot.Locks.Select(LockSummary.From).ToList(),
             await logs.CountSinceAsync(LogKind.Block, localMidnight, ct),
             clock.UtcNow,
-            heartbeats.KnownBrowsers.Select(b => new BrowserHeartbeat(b, heartbeats.IsAlive(b), heartbeats.LastSeenUtc(b))).ToList());
+            heartbeats.KnownBrowsers.Select(b => new BrowserHeartbeat(b, heartbeats.IsAlive(b), heartbeats.LastSeenUtc(b))).ToList(),
+            dataLocation?.DataDirectory);
     }
 
     private async Task<IpcResponse> CreateBlockListAsync(Guid id, CreateBlockListRequest req, CancellationToken ct)

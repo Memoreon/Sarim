@@ -14,6 +14,7 @@ public class CommandDispatcherTests : DatabaseTestBase
 {
     private readonly FakeClock _clock = new();
     private readonly FakeGuard _guard = new();
+    private const string DataDirectory = @"C:\Sarim\dev-data";
     private CommandDispatcher _dispatcher = null!;
     private HeartbeatTracker _heartbeats = null!;
 
@@ -28,7 +29,8 @@ public class CommandDispatcherTests : DatabaseTestBase
             NullLogger<EnforcementEngine>.Instance);
         _heartbeats = new HeartbeatTracker(_clock);
         _dispatcher = new CommandDispatcher(lists, schedules, locks, logs, new SettingsRepository(Db), engine, _clock, _guard,
-            new UnlockChallengeStore(_clock), _heartbeats, TimeZoneInfo.Utc, NullLogger<CommandDispatcher>.Instance);
+            new UnlockChallengeStore(_clock), _heartbeats, TimeZoneInfo.Utc, NullLogger<CommandDispatcher>.Instance,
+            new ServiceDataLocation(DataDirectory));
     }
 
     private Task<IpcResponse> Send(string command) => _dispatcher.HandleAsync(new IpcRequest(command), CancellationToken.None);
@@ -187,6 +189,14 @@ public class CommandDispatcherTests : DatabaseTestBase
         Assert.True(status.AnyLockEnforcing);
         Assert.True(status.WebBlockActive);
         Assert.Single(status.Locks);
+    }
+
+    [Fact]
+    public async Task Status_reports_the_data_directory_the_service_runs_on()
+    {
+        var status = (await Send(IpcCommands.GetStatus)).GetPayload<ServiceStatus>()!;
+
+        Assert.Equal(DataDirectory, status.DataDirectory);
     }
 
     [Fact]

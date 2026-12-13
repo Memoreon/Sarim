@@ -6,7 +6,7 @@
     xmlns:services="clr-namespace:Sarim.UI.Services"
     xmlns:behaviors="clr-namespace:Sarim.UI.Behaviors"
     Foreground="{DynamicResource TextFillColorPrimaryBrush}"
-    Background="{DynamicResource ApplicationBackgroundBrush}"
+    Background="{DynamicResource SarimCanvasBrush}"
     FontFamily="{DynamicResource AppArabicFont}"
     FlowDirection="{Binding FlowDirection, Source={x:Static services:LocalizationService.Instance}}"
     Language="{Binding XmlLanguage, Source={x:Static services:LocalizationService.Instance}}"
@@ -41,7 +41,12 @@
                 <ui:TextBox x:Name="Search" AutomationProperties.Name="{DynamicResource Pick.SearchA11y}" Icon="{ui:SymbolIcon Search24}"
                             PlaceholderText="{DynamicResource Pick.Search}" TextChanged="OnSearchChanged" PreviewKeyDown="OnSearchKeyDown" />
                 <CheckBox x:Name="ShowBackground" Grid.Column="1" Margin="12,0,0,0" Content="{DynamicResource Pick.Background}"
-                          Checked="OnFilterChanged" Unchecked="OnFilterChanged" />
+                          Checked="OnFilterChanged" Unchecked="OnFilterChanged">
+                    <CheckBox.Resources>
+                        <!-- Wpf.Ui draws the box with ControlCornerRadius (8 in Sarim, a circle at this size): keep a rounded square. -->
+                        <CornerRadius x:Key="ControlCornerRadius">4</CornerRadius>
+                    </CheckBox.Resources>
+                </CheckBox>
                 <ui:Button Grid.Column="2" Margin="8,0,0,0" AutomationProperties.Name="{DynamicResource Pick.RefreshA11y}" Click="OnRefresh"
                            Icon="{ui:SymbolIcon ArrowClockwise24}" ToolTip="{DynamicResource Common.Refresh}" />
             </Grid>

@@ -31,12 +31,15 @@ public static class SessionStates
         _ => "Status.Ready",
     };
 
-    /// <summary>Theme keys for the pill: tinted surface, dot/icon colour, label colour.</summary>
+    /// <summary>
+    /// Theme keys for the pill: tinted surface, dot/icon colour, label colour. Emerald whenever the service is
+    /// reachable and nothing is locked, crimson under a strict lock, amber when unreachable, grey while connecting.
+    /// </summary>
     public static (string Surface, string Accent, string Text) PillBrushKeys(this SessionState state) => state switch
     {
         SessionState.Locked => ("StrictLockBadgeSurfaceBrush", "StrictLockBrush", "StrictLockBadgeTextBrush"),
         SessionState.Protected => ("SuccessBadgeSurfaceBrush", "BrandPrimaryBrush", "SuccessBadgeTextBrush"),
-        SessionState.Ready => ("HeritageLavenderBadgeSurfaceBrush", "HeritageLavenderBrush", "HeritageLavenderBrush"),
+        SessionState.Ready => ("SuccessBadgeSurfaceBrush", "BrandPrimaryBrush", "SuccessBadgeTextBrush"),
         SessionState.Offline => ("WarningBadgeSurfaceBrush", "WarningBrush", "WarningBadgeTextBrush"),
         _ => ("SurfaceSubtleBrush", "TextFillColorTertiaryBrush", "TextFillColorSecondaryBrush"),
     };

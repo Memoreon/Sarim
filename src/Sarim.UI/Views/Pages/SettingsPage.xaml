@@ -175,9 +175,13 @@
                         <ui:Button Margin="0,0,8,8" Command="{Binding CopyExtensionIdCommand}" Content="{DynamicResource Set.CopyId}" Icon="{ui:SymbolIcon PuzzlePiece24}" />
                     </WrapPanel>
                     <StackPanel Margin="0,4,0,0" Orientation="Horizontal">
-                        <TextBlock Style="{StaticResource Caption}" Text="{DynamicResource Set.ExtId}" />
-                        <TextBlock Margin="8,0,0,0" Style="{StaticResource LtrToken}" FontFamily="{StaticResource TranscribeFont}" FontSize="12"
-                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}" Text="{Binding ExtensionId, Mode=OneWay}" behaviors:CopyableText.IsEnabled="True" />
+                        <TextBlock VerticalAlignment="Center" Style="{StaticResource Caption}" Text="{DynamicResource Set.ExtId}" />
+                        <!-- Read-only monospace pill; the ID is an LTR island in either language. -->
+                        <Border Margin="8,0,0,0" Padding="8,3" VerticalAlignment="Center" FlowDirection="LeftToRight"
+                                Background="{DynamicResource SarimSubtleFillBrush}" CornerRadius="4">
+                            <TextBlock Style="{StaticResource LtrToken}" FontFamily="{StaticResource TranscribeFont}" FontSize="12"
+                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}" Text="{Binding ExtensionId, Mode=OneWay}" behaviors:CopyableText.IsEnabled="True" />
+                        </Border>
                     </StackPanel>
                 </StackPanel>
             </Border>
