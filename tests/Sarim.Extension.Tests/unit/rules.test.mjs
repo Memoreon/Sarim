@@ -22,6 +22,14 @@ test('domain rules block the domain and its subdomains', () => {
   assert.equal(blocked('https://news.ycombinator.com/item?id=1')?.rule, 'news.ycombinator.com');
 });
 
+test('domain rules match fully-qualified hosts with a trailing dot (SEC-005)', () => {
+  assert.deepEqual(blocked('https://reddit.com./'), { reason: 'domain', rule: 'reddit.com' });
+  assert.equal(blocked('https://old.reddit.com./r/all')?.rule, 'reddit.com');
+  assert.equal(blocked('https://reddit.com.:443/x')?.rule, 'reddit.com');
+  assert.equal(blocked('https://reddit.com.evil.org./'), null);
+  assert.equal(blocked('https://www.youtube.com./shorts/abc')?.rule, 'youtube.com/shorts/*');
+});
+
 test('domain rules do not block look-alike domains', () => {
   assert.equal(blocked('https://notreddit.com/'), null);
   assert.equal(blocked('https://reddit.com.evil.org/'), null);
@@ -96,6 +104,21 @@ test('decide applies rules when online, including titles', () => {
   assert.equal(decide(state, 'https://example.com/'), null);
   assert.equal(decide(state, 'https://reddit.com/')?.reason, 'domain');
   assert.equal(decide(state, 'https://example.com/', 'New trailer')?.reason, 'title');
+});
+
+test('decide checks titles on non-http tabs but never on browser or extension pages (SEC-012)', () => {
+  const state = { mode: 'online', compiled: rules };
+  assert.equal(decide(state, 'view-source:https://example.com/', 'Official trailer')?.reason, 'title');
+  assert.equal(decide(state, 'blob:https://example.com/0b1c-22', 'Trailer clip')?.reason, 'title');
+  assert.equal(decide(state, 'data:text/html,<title>trailer</title>', 'trailer')?.reason, 'title');
+  assert.equal(decide(state, 'data:text/html,hi', 'Lecture notes'), null);
+  assert.equal(decide(state, 'chrome://history/', 'trailer'), null);
+  assert.equal(decide(state, 'edge://settings/', 'trailer'), null);
+  assert.equal(decide(state, 'chrome-extension://abc/blocked.html?rule=trailer', 'Blocked: trailer'), null);
+  assert.equal(decide(state, 'about:blank', 'trailer'), null);
+  assert.equal(decide(state, '', 'trailer'), null);
+  // Non-web tabs are not swept up by the fail-closed web block.
+  assert.equal(decide({ mode: 'offline', compiled: rules }, 'data:text/html,hi', 'hi'), null);
 });
 
 test('decide uses last known rules while starting up', () => {

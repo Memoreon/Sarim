@@ -9,10 +9,18 @@ export function escapeRegex(text) {
   return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
-/** Host part of a rule ("reddit.com", "*.tumblr.com") → regex that also accepts subdomains. */
+/**
+ * Host part of a rule ("reddit.com", "*.tumblr.com") → regex that also accepts subdomains and the
+ * fully-qualified form with a trailing dot ("reddit.com."), which browsers resolve to the same site.
+ */
 function hostRegex(host) {
   const parts = host.split('*').map(escapeRegex);
-  return `(?:${HOST_CHARS}*\\.)?${parts.join(`${HOST_CHARS}*`)}(?::\\d+)?`;
+  return `(?:${HOST_CHARS}*\\.)?${parts.join(`${HOST_CHARS}*`)}\\.?(?::\\d+)?`;
+}
+
+/** A domain rule without wildcards: DNR can match it with requestDomains instead of a regex. */
+export function isPlainDomain(rule) {
+  return /^[a-z0-9-]+(?:\.[a-z0-9-]+)*$/.test(rule);
 }
 
 export function domainRegexSource(domain) {
@@ -57,6 +65,14 @@ export function isWebUrl(url) {
   return /^https?:\/\//i.test(url ?? '');
 }
 
+// Browser and extension UI (settings, history, our own blocked page): never judged. Anything else that
+// is not http(s) — view-source:, blob:, data:, file: — still has a page title worth checking.
+const INTERNAL_SCHEME = /^(?:chrome|chrome-extension|chrome-untrusted|chrome-search|devtools|edge|brave|opera|vivaldi|about|extension|moz-extension):/i;
+
+export function isBrowserInternalUrl(url) {
+  return INTERNAL_SCHEME.test(url ?? '');
+}
+
 export function isLocalUrl(url) {
   try {
     const host = new URL(url).hostname;
@@ -84,7 +100,12 @@ export function evaluateTitle(compiled, title) {
  * Offline and unpaired fail closed: every non-local web page is blocked until the service answers.
  */
 export function decide(state, url, title) {
-  if (!isWebUrl(url)) return null;
+  if (!url || isBrowserInternalUrl(url)) return null;
+  if (!isWebUrl(url)) {
+    // Not a web address, so neither URL rules nor the fail-closed web block apply, but a title
+    // keyword must still catch e.g. view-source:, blob: and data: pages.
+    return state.mode === 'offline' || state.mode === 'unpaired' ? null : evaluateTitle(state.compiled, title);
+  }
   if (state.mode === 'offline' || state.mode === 'unpaired') {
     return isLocalUrl(url) ? null : { reason: state.mode, rule: null };
   }

@@ -30,11 +30,42 @@ test('rule ids are unique positive integers', () => {
   assert.ok(ids.every((id) => Number.isInteger(id) && id > 0));
 });
 
-test('redirect carries the reason, the rule and the original url', () => {
-  const [domainRedirect] = buildDnrRules({ mode: 'online', compiled }, BLOCKED);
+test('domain redirect carries the reason and the original url', () => {
+  const domainRedirect = buildDnrRules({ mode: 'online', compiled }, BLOCKED)
+    .find((r) => r.action.type === 'redirect' && r.condition.requestDomains);
+  assert.deepEqual(domainRedirect.condition.requestDomains, ['reddit.com']);
+  // The blocked page asks the worker which rule matched (checkBlocked), so the rule needn't travel here.
   assert.equal(
     substitute(domainRedirect, 'https://www.reddit.com/r/all'),
-    `${BLOCKED}?reason=domain&rule=reddit.com#https://www.reddit.com/r/all`);
+    `${BLOCKED}?reason=domain#https://www.reddit.com/r/all`);
+});
+
+test('pattern redirect carries the reason, the rule and the original url', () => {
+  const patternRedirect = buildDnrRules({ mode: 'online', compiled }, BLOCKED)
+    .find((r) => r.action.type === 'redirect' && !r.condition.requestDomains);
+  assert.equal(
+    substitute(patternRedirect, 'https://www.youtube.com/shorts/x'),
+    `${BLOCKED}?reason=pattern&rule=youtube.com%2Fshorts%2F*#https://www.youtube.com/shorts/x`);
+});
+
+test('plain domains use requestDomains, not one regex each (Chromium caps regex rules at 1000)', () => {
+  const domains = Array.from({ length: 1500 }, (_, i) => `site${i}.example`);
+  const rules = buildDnrRules({ mode: 'online', compiled: compileRules({
+    webBlockActive: true, domains, urlPatterns: ['youtube.com/shorts/*'], urlKeywords: ['casino'], titleKeywords: [] }) }, BLOCKED);
+  const regexRules = rules.filter((r) => r.condition.regexFilter);
+  assert.ok(regexRules.length <= 5, `expected a handful of regex rules, got ${regexRules.length}`);
+  const covered = new Set(rules.flatMap((r) => r.condition.requestDomains ?? []));
+  assert.ok(domains.every((d) => covered.has(d)));
+  const frameBlock = rules.find((r) => r.action.type === 'block' && r.condition.requestDomains);
+  assert.equal(frameBlock.condition.regexFilter, undefined);
+  assert.deepEqual(frameBlock.condition.resourceTypes, ['sub_frame']);
+});
+
+test('wildcard domains stay regex rules', () => {
+  const rules = buildDnrRules({ mode: 'online', compiled: compileRules({
+    webBlockActive: true, domains: ['*.tumblr.com'], urlPatterns: [], urlKeywords: [], titleKeywords: [] }) }, BLOCKED);
+  assert.equal(rules.filter((r) => r.condition.requestDomains).length, 0);
+  assert.equal(rules.filter((r) => r.condition.regexFilter).length, 2);
 });
 
 test('title keywords produce no network rules', () => {

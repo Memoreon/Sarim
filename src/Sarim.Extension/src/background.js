@@ -215,14 +215,16 @@ const pendingRedirects = new Map();
 const REDIRECT_DEBOUNCE_MS = 3000;
 
 async function enforceTab(tabId, url, title, pendingUrl) {
-  if (tabId == null || !isWebUrl(url)) return;
+  if (tabId == null || !url) return;
   // While the redirect is in flight the tab reports a "Loading chrome-extension://…/blocked.html?rule=…"
   // title. That text contains the rule itself, so judging it would redirect again and restart the load.
   if (pendingUrl?.startsWith(BLOCKED_PAGE)) return;
   const decision = decide(state, url, title);
   if (!decision) return;
 
-  const target = blockedPageUrl(BLOCKED_PAGE, decision, url);
+  // Only a web address can be restored when the block ends; data:, blob: and view-source: pages can't be
+  // navigated back to from an extension page (and a data: address can be megabytes long).
+  const target = blockedPageUrl(BLOCKED_PAGE, decision, isWebUrl(url) ? url : null);
   const previous = pendingRedirects.get(tabId);
   if (previous && previous.target === target && Date.now() - previous.at < REDIRECT_DEBOUNCE_MS) return;
   pendingRedirects.set(tabId, { target, at: Date.now() });
