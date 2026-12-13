@@ -22,7 +22,7 @@ jobs:
     timeout-minutes: 45
     steps:
       - name: Check out
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Validate the version
         id: version
@@ -45,7 +45,7 @@ jobs:
           "draft=$draft"     >> $env:GITHUB_OUTPUT
 
       - name: Set up .NET 10
-        uses: actions/setup-dotnet@v4
+        uses: actions/setup-dotnet@v6
         with:
           dotnet-version: '10.0.x'
 
@@ -84,7 +84,7 @@ jobs:
         run: Get-Content artifacts/SHA256SUMS.txt
 
       - name: Keep the build as a workflow artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: Sarim-Setup-${{ steps.version.outputs.version }}
           path: |
