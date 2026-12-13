@@ -21,7 +21,7 @@ request, made with [wingetcreate](https://github.com/microsoft/winget-create).
 ## First submission: `wingetcreate new`
 
 ```powershell
-wingetcreate new --out .\artifacts\winget "https://github.com/<owner>/<repo>/releases/download/v0.4.0/Sarim-Setup-0.4.0.exe"
+wingetcreate new --out .\artifacts\winget "https://github.com/<owner>/<repo>/releases/download/v0.5.0/Sarim-Setup-0.5.0.exe"
 ```
 
 `new` is interactive. It downloads the installer, detects the Inno Setup type and asks for the remaining fields.
@@ -32,7 +32,7 @@ Use these answers:
 | Field | Value |
 |---|---|
 | `PackageIdentifier` | `<Publisher>.Sarim` |
-| `PackageVersion` | `0.4.0` (the same as the tag, without `v`) |
+| `PackageVersion` | `0.5.0` (the same as the tag, without `v`) |
 | `PackageName` | `Sarim` (`صَارِم (Sarim)` is fine in the locale manifest as well) |
 | `Publisher` | must equal `AppPublisher` in `installer/Sarim.iss`, `Sarim` unless overridden by `build-installer.ps1 -Publisher` |
 | `License` | the project's license |
@@ -101,19 +101,19 @@ AppsAndFeaturesEntries:
     ProductCode: '{672E21A6-B8B9-40D7-9B5D-3B761EDFF1DD}_is1'
 Installers:
   - Architecture: x64
-    InstallerUrl: https://github.com/<owner>/<repo>/releases/download/v0.4.0/Sarim-Setup-0.4.0.exe
+    InstallerUrl: https://github.com/<owner>/<repo>/releases/download/v0.5.0/Sarim-Setup-0.5.0.exe
     InstallerSha256: <the hash from SHA256SUMS.txt, upper-case>
 ```
 
 Validate and test locally, in Windows Sandbox and not on your main PC:
 
 ```powershell
-winget validate --manifest .\manifests\<p>\<Publisher>\Sarim\0.4.0
-winget install --manifest .\manifests\<p>\<Publisher>\Sarim\0.4.0   # needs: winget settings --enable LocalManifestFiles
+winget validate --manifest .\manifests\<p>\<Publisher>\Sarim\0.5.0
+winget install --manifest .\manifests\<p>\<Publisher>\Sarim\0.5.0   # needs: winget settings --enable LocalManifestFiles
 ```
 
 Submit by re-running `new` with `--token <PAT>` and answering yes to the submit question. Or use
-`wingetcreate submit --token <PAT> .\manifests\<p>\<Publisher>\Sarim\0.4.0`.
+`wingetcreate submit --token <PAT> .\manifests\<p>\<Publisher>\Sarim\0.5.0`.
 
 ## Every later release: `wingetcreate update`
 
