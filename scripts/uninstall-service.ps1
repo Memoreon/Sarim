@@ -158,11 +158,17 @@ function Get-LockState {
 }
 
 # ---------------------------------------------------------------- registry helpers
+# Creates HKLM\$KeyPath (and missing parents) only when it does not exist. Never 'New-Item -Force' on an existing
+# registry key: Windows PowerShell 5.1 then recreates it empty, wiping every other policy value and subkey in it.
+function Initialize-HklmKey([string]$Path) {
+    if (-not (Test-Path $Path)) { New-Item -Path $Path -Force | Out-Null }
+}
+
 function Restore-HklmValue([string]$KeyPath, [string]$Name, $Entry) {
     $path = "Registry::HKEY_LOCAL_MACHINE\$KeyPath"
     switch ($Entry.Kind) {
-        'dword'  { New-Item -Path $path -Force | Out-Null; New-ItemProperty -Path $path -Name $Name -Value ([int]$Entry.Dword) -PropertyType DWord -Force | Out-Null }
-        'string' { New-Item -Path $path -Force | Out-Null; New-ItemProperty -Path $path -Name $Name -Value ([string]$Entry.Text) -PropertyType String -Force | Out-Null }
+        'dword'  { Initialize-HklmKey $path; New-ItemProperty -Path $path -Name $Name -Value ([int]$Entry.Dword) -PropertyType DWord -Force | Out-Null }
+        'string' { Initialize-HklmKey $path; New-ItemProperty -Path $path -Name $Name -Value ([string]$Entry.Text) -PropertyType String -Force | Out-Null }
         default  { if (Test-Path $path) { Remove-ItemProperty -Path $path -Name $Name -ErrorAction SilentlyContinue } }
     }
 }
