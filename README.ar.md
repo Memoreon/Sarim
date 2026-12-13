@@ -94,8 +94,10 @@ Sarim-Setup-0.5.0.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART            # inst
 | 7 | رُفض في مرحلة *Preparing to install*: بدأ قفل أثناء ذلك، أو تعذّر إيقاف الخدمتين |
 | 10 | ثُبّتت الملفات، لكن فشل تسجيل الخدمتين أو تشغيلهما |
 
-الرموز الأخرى خاصة بـ Inno Setup نفسه. يكتب المثبّت سجله في `%TEMP%\Setup Log *.txt`، ومخرجات السكربتات في
-`%TEMP%\Sarim-Setup-scripts.log`.
+الرموز الأخرى خاصة بـ Inno Setup نفسه. يكتب المثبّت سجله الخاص في `%TEMP%\Setup Log *.txt`. أما سكربتات التثبيت فلا
+تُشغَّل من `%TEMP%` ولا تكتب سجلاتها فيه: إذ ينسخها المثبّت إلى مجلد لا يصل إليه إلا المسؤولون،
+`%SystemRoot%\Temp\SarimSetup-<random>`، ويحذفه عند الانتهاء. وإذا فشل أحد السكربتات، يُحتفظ بسجله
+`Sarim-Setup-scripts.log` في ذلك المجلد وتعرض رسالة الخطأ مساره.
 
 ### winget
 

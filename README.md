@@ -75,8 +75,10 @@ Sarim-Setup-0.5.0.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART            # inst
 | 7 | Refused in *Preparing to install*: a lock started meanwhile, or the services couldn't be stopped |
 | 10 | Files installed, but registering or starting the services failed |
 
-Other codes are Inno Setup's own. Setup writes its log to `%TEMP%\Setup Log *.txt` and the scripts' output to
-`%TEMP%\Sarim-Setup-scripts.log`.
+Other codes are Inno Setup's own. Setup writes its own log to `%TEMP%\Setup Log *.txt`. The setup scripts never run
+from or log to `%TEMP%`: Setup stages them in an admin-only folder, `%SystemRoot%\Temp\SarimSetup-<random>`, and
+deletes it when it finishes. If a script fails, its transcript `Sarim-Setup-scripts.log` is kept in that folder and
+the error message shows the path.
 
 ### winget
 
