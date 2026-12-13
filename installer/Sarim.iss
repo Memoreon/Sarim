@@ -16,6 +16,14 @@
 ;   /FORCE      skip the strict-lock check (development / recovery; the uninstaller then lifts the blocks first)
 ;   /PURGEDATA  uninstaller only: also delete C:\ProgramData\Sarim without asking (default in silent mode: keep)
 ;
+;   /DIR=       refused unless it names the fixed install folder (C:\Program Files\Sarim)
+;
+; SEC-003: the elevated PowerShell scripts and their transcript are never run from / written to the user-writable
+; %TEMP% ({tmp}). Setup creates %SystemRoot%\Temp\SarimSetup-<random GUID> with a protected DACL (SYSTEM and
+; Administrators: Full control, inheritance off, no Deny ACEs), copies the scripts there, checks their SHA-256 against
+; the hashes taken at compile time, and runs them from there. DeinitializeSetup/-Uninstall delete the folder; when a
+; script failed, only the transcript is kept there (still admin-only) so the error message can point to it.
+;
 ; Exit codes besides Inno Setup's own: 1 = refused (strict lock active, or the check failed) at startup,
 ; 7 = refused in "Preparing to install" (lock started meanwhile, or the services couldn't be stopped),
 ; 10 = files installed but registering/starting the services failed.
@@ -40,6 +48,10 @@
 #if !FileExists(AddBackslash(PackageDir) + "Sarim.Service.exe")
   #error The install package is missing. Run scripts\install-service.ps1 -PackageOnly (or scripts\build-installer.ps1) first.
 #endif
+
+; Compile-time hashes of the scripts Setup stages and runs elevated (checked after they are copied, SEC-003).
+#define UninstallScriptSha256 GetSHA256OfFile(AddBackslash(PackageDir) + "scripts\uninstall-service.ps1")
+#define InstallScriptSha256 GetSHA256OfFile(AddBackslash(PackageDir) + "scripts\install-service.ps1")
 
 #define AppName "صَارِم (Sarim)"
 
@@ -113,13 +125,18 @@ en.ScriptsMissing=Sarim's maintenance scripts are missing from %1, so the uninst
 ar.ScriptsMissing=سكربتات الصيانة الخاصة بصارم مفقودة من %1، لذا لا يستطيع برنامج الإزالة التحقق من القفل الصارم أو استعادة إعدادات النظام.%n%nأعد تثبيت صارم أولًا (للتطوير أو الاستعادة: شغّل برنامج الإزالة مع ‎/FORCE).
 en.DeleteDataPrompt=Also delete Sarim's data?%n%n%1%n%nIt holds your blocklists, schedules, locks, logs and the browser extension's pairing key. Choose No to keep it; reinstalling Sarim picks it up again.
 ar.DeleteDataPrompt=هل تريد حذف بيانات صارم أيضًا؟%n%n%1%n%nتحتوي على قوائم الحظر والجداول والأقفال والسجلات ومفتاح ربط إضافة المتصفح. اختر «لا» للاحتفاظ بها؛ وستُستخدم مجددًا عند إعادة تثبيت صارم.
+en.DirNotAllowed=Sarim always installs to %1, so it can't be installed to the folder given with /DIR:%n%n%2
+ar.DirNotAllowed=يُثبَّت صارم دائمًا في ‎%1، لذا لا يمكن تثبيته في المجلد المحدد بالخيار ‎/DIR:%n%n‎%2
+en.StagingFailed=Setup couldn't prepare a protected folder for its maintenance scripts, so it stopped to be safe.%n%nDetails: %1
+ar.StagingFailed=تعذّر على برنامج الإعداد تجهيز مجلد محمي لسكربتات الصيانة، لذا توقّف احتياطًا.%n%nالتفاصيل: %1
 en.StatusStopping=Stopping the Sarim services...
 ar.StatusStopping=جارٍ إيقاف خدمات صارم...
 en.StatusRegistering=Securing files and starting the Sarim services...
 ar.StatusRegistering=جارٍ تأمين الملفات وتشغيل خدمات صارم...
 
 [Files]
-; Extracted to {tmp} at startup for the strict-lock check and -StopOnly (listed first so ExtractTemporaryFile finds them).
+; Extracted at startup for the strict-lock check and -StopOnly (listed first so ExtractTemporaryFile finds them), then
+; copied into the protected staging folder and hash-checked; the {tmp} copies are never run.
 Source: "{#PackageDir}\scripts\uninstall-service.ps1"; Flags: dontcopy
 Source: "{#PackageDir}\scripts\install-service.ps1"; Flags: dontcopy
 ; The self-contained layout: Sarim.Service.exe, Sarim.Guardian.exe, Sarim.UI.exe, native DLLs, Extension\, scripts\.
@@ -147,7 +164,40 @@ var
   RegistrationAttempted: Boolean;
   RegistrationOk: Boolean;
   LockBypassed: Boolean;
-  ScriptLogPath: String;
+  StageDirPath: String;
+  KeepScriptLog: Boolean;
+
+type
+  { 16 bytes, laid out like a Win32 GUID; only used as random bits for the staging folder name. }
+  TSarimGuid = record
+    D1, D2, D3, D4: LongWord;
+  end;
+
+function CoCreateGuid(var Guid: TSarimGuid): Integer;
+  external 'CoCreateGuid@ole32.dll stdcall';
+
+{ Quotes one command-line argument the way CommandLineToArgvW (and powershell.exe -File) splits it back:
+  backslashes before a quote or the closing quote are doubled and quotes are escaped, so a value can never end
+  the argument early or swallow the closing quote (e.g. a path ending in '\'). }
+function QuoteArg(const S: String): String;
+var
+  I, Slashes: Integer;
+begin
+  Result := '"';
+  Slashes := 0;
+  for I := 1 to Length(S) do begin
+    if S[I] = '\' then
+      Slashes := Slashes + 1
+    else begin
+      if S[I] = '"' then
+        Result := Result + StringOfChar('\', Slashes * 2 + 1) + '"'
+      else
+        Result := Result + StringOfChar('\', Slashes) + S[I];
+      Slashes := 0;
+    end;
+  end;
+  Result := Result + StringOfChar('\', Slashes * 2) + '"';
+end;
 
 function HasSwitch(const Name: String): Boolean;
 var
@@ -176,11 +226,142 @@ begin
   Result := FileExists(DataDir + '\DEV_BYPASS.flag');
 end;
 
+function ExpectedAppDir: String;
+begin
+  Result := ExpandConstant('{commonpf64}\Sarim');
+end;
+
+function SamePath(const A, B: String): Boolean;
+begin
+  Result := CompareText(RemoveBackslashUnlessRoot(Trim(A)), RemoveBackslashUnlessRoot(Trim(B))) = 0;
+end;
+
+{ ---------------------------------------------------------------- protected staging folder (SEC-003) }
+
 function ScriptLog: String;
 begin
-  if ScriptLogPath = '' then
-    ScriptLogPath := AddBackslash(GetTempDir) + 'Sarim-Setup-scripts.log';
-  Result := ScriptLogPath;
+  Result := AddBackslash(StageDirPath) + 'Sarim-Setup-scripts.log';
+end;
+
+function StagedScript(const Name: String): String;
+begin
+  Result := AddBackslash(StageDirPath) + Name;
+end;
+
+function NewRandomName(var Name: String): Boolean;
+var
+  G: TSarimGuid;
+begin
+  Result := CoCreateGuid(G) = 0;
+  if Result then
+    Name := Format('%.8x%.8x%.8x%.8x', [G.D1, G.D2, G.D3, G.D4]);
+end;
+
+function DirIsEmpty(const Dir: String): Boolean;
+var
+  FindRec: TFindRec;
+begin
+  Result := True;
+  if FindFirst(AddBackslash(Dir) + '*', FindRec) then begin
+    try
+      repeat
+        if (FindRec.Name <> '.') and (FindRec.Name <> '..') then begin
+          Result := False;
+          Exit;
+        end;
+      until not FindNext(FindRec);
+    finally
+      FindClose(FindRec);
+    end;
+  end;
+end;
+
+function RunIcacls(const Params: String): Boolean;
+var
+  Code: Integer;
+begin
+  Result := Exec(ExpandConstant('{sys}\icacls.exe'), Params, '', SW_HIDE, ewWaitUntilTerminated, Code) and (Code = 0);
+  if not Result then
+    Log(Format('icacls %s failed (%d)', [Params, Code]));
+end;
+
+{ Creates %SystemRoot%\Temp\SarimSetup-<random> as a NEW folder (fails if the name exists, so nobody can pre-create
+  it), replaces its inherited ACL with SYSTEM + Administrators Full control (no Deny ACEs), and checks it is still
+  empty afterwards: anything a standard user managed to drop in before the ACL was applied makes it fail closed.
+  Returns '' on success, otherwise the reason. }
+function CreateStageDir: String;
+var
+  Name, Dir: String;
+begin
+  Result := '';
+  if StageDirPath <> '' then
+    Exit;
+  if not NewRandomName(Name) then begin
+    Result := 'CoCreateGuid failed';
+    Exit;
+  end;
+  Dir := ExpandConstant('{win}\Temp\SarimSetup-') + Name;
+  if not CreateDir(Dir) then begin
+    Result := 'could not create ' + Dir;
+    Exit;
+  end;
+  if not RunIcacls(QuoteArg(Dir) + ' /inheritance:r /grant:r *S-1-5-18:(OI)(CI)F *S-1-5-32-544:(OI)(CI)F /Q') or
+     not RunIcacls(QuoteArg(Dir) + ' /setowner *S-1-5-32-544 /Q') then begin
+    RemoveDir(Dir);
+    Result := 'could not protect ' + Dir;
+    Exit;
+  end;
+  if not DirIsEmpty(Dir) then begin
+    { Leave it for an administrator to inspect; never run anything from it. }
+    Result := Dir + ' was changed before it was protected';
+    Exit;
+  end;
+  StageDirPath := Dir;
+  Log('Protected staging folder: ' + Dir);
+end;
+
+{ Copies a script that Setup extracted to its temporary folder into the staging folder and checks it against the
+  hash taken at compile time, so a copy changed in the user-writable temporary folder is never run elevated. }
+function StageScript(const Name, ExpectedSha256: String): String;
+var
+  Target: String;
+begin
+  Result := '';
+  ExtractTemporaryFile(Name);
+  Target := StagedScript(Name);
+  if not FileCopy(ExpandConstant('{tmp}\') + Name, Target, True) then begin
+    Result := 'could not copy ' + Name + ' to ' + StageDirPath;
+    Exit;
+  end;
+  if CompareText(GetSHA256OfFile(Target), ExpectedSha256) <> 0 then begin
+    DeleteFile(Target);
+    Result := Name + ' does not match the copy built into Setup';
+  end;
+end;
+
+procedure CleanUpStageDir;
+var
+  Lines: TArrayOfString;
+  I: Integer;
+begin
+  if StageDirPath = '' then
+    Exit;
+  if FileExists(ScriptLog) and LoadStringsFromFile(ScriptLog, Lines) then begin
+    Log('---- ' + ScriptLog + ' ----');
+    for I := 0 to GetArrayLength(Lines) - 1 do
+      Log(Lines[I]);
+    Log('---- end of script log ----');
+  end;
+  DeleteFile(StagedScript('install-service.ps1'));
+  DeleteFile(StagedScript('uninstall-service.ps1'));
+  if KeepScriptLog and FileExists(ScriptLog) then begin
+    { A failure message pointed here; the folder is admin-only, so the log may stay. }
+    Log('Keeping the script log for troubleshooting: ' + ScriptLog);
+    Exit;
+  end;
+  if not DelTree(StageDirPath, True, True, True) then
+    Log('Could not delete ' + StageDirPath);
+  StageDirPath := '';
 end;
 
 { Runs one of Sarim's PowerShell scripts hidden and returns its exit code (-1 if PowerShell couldn't start).
@@ -190,8 +371,8 @@ var
   Params: String;
   ResultCode: Integer;
 begin
-  Params := '-NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "' + Script + '" ' + Args +
-            ' -LogFile "' + ScriptLog + '"';
+  Params := '-NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File ' + QuoteArg(Script) + ' ' + Args +
+            ' -LogFile ' + QuoteArg(ScriptLog);
   Log('Running PowerShell ' + Params);
   if Exec(ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe'), Params, '', SW_HIDE,
           ewWaitUntilTerminated, ResultCode) then begin
@@ -205,7 +386,28 @@ end;
 
 function AppArg: String;
 begin
-  Result := '-InstallDir "' + ExpandConstant('{app}') + '"';
+  Result := '-InstallDir ' + QuoteArg(ExpandConstant('{app}'));
+end;
+
+{ The message for a script failure; keeps the script log, which the message points to. }
+function ScriptFailure(const MessageName: String; Code: Integer): String;
+begin
+  KeepScriptLog := True;
+  Result := FmtMessage(CustomMessage(MessageName), [IntToStr(Code), ScriptLog]);
+end;
+
+{ Returns the /DIR= value given on the command line ('' if none). }
+function DirSwitchValue: String;
+var
+  I: Integer;
+begin
+  Result := '';
+  for I := 1 to ParamCount do
+    if CompareText(Copy(ParamStr(I), 1, 5), '/DIR=') = 0 then begin
+      Result := RemoveQuotes(Copy(ParamStr(I), 6, Length(ParamStr(I))));
+      if Result = '' then
+        Result := '""';
+    end;
 end;
 
 { Returns '' when Setup may go on, otherwise the localized reason it must stop. }
@@ -229,7 +431,7 @@ begin
   if Code = LockedExitCode then
     Result := CustomMessage('StrictLockActive')
   else
-    Result := FmtMessage(CustomMessage('LockCheckFailed'), [IntToStr(Code), ScriptLog]);
+    Result := ScriptFailure('LockCheckFailed', Code);
 end;
 
 function RegistrationSucceeded: Boolean;
@@ -241,12 +443,24 @@ end;
 
 function InitializeSetup: Boolean;
 var
-  Reason: String;
+  Reason, Dir: String;
 begin
   Result := True;
-  ExtractTemporaryFile('uninstall-service.ps1');
-  ExtractTemporaryFile('install-service.ps1');
-  Reason := StrictLockBlocker(ExpandConstant('{tmp}\uninstall-service.ps1'));
+  { SEC-013: the scripts, service registration and ACL hardening all assume the fixed folder; fail closed. }
+  Dir := DirSwitchValue;
+  if (Dir <> '') and not SamePath(Dir, ExpectedAppDir) then
+    Reason := FmtMessage(CustomMessage('DirNotAllowed'), [ExpectedAppDir, Dir])
+  else begin
+    Reason := CreateStageDir;
+    if Reason = '' then
+      Reason := StageScript('uninstall-service.ps1', '{#UninstallScriptSha256}');
+    if Reason = '' then
+      Reason := StageScript('install-service.ps1', '{#InstallScriptSha256}');
+    if Reason <> '' then
+      Reason := FmtMessage(CustomMessage('StagingFailed'), [Reason])
+    else
+      Reason := StrictLockBlocker(StagedScript('uninstall-service.ps1'));
+  end;
   if Reason <> '' then begin
     Log('Setup refused: ' + Reason);
     SuppressibleMsgBox(Reason, mbCriticalError, MB_OK, IDOK);
@@ -258,17 +472,23 @@ function PrepareToInstall(var NeedsRestart: Boolean): String;
 var
   Code: Integer;
 begin
+  { The folder may also come from /LOADINF; refuse anything but the fixed one before touching the system. }
+  if not SamePath(ExpandConstant('{app}'), ExpectedAppDir) then begin
+    Result := FmtMessage(CustomMessage('DirNotAllowed'), [ExpectedAppDir, ExpandConstant('{app}')]);
+    Log('Setup refused: ' + Result);
+    Exit;
+  end;
   { Check again: a lock may have started while the wizard was open. }
-  Result := StrictLockBlocker(ExpandConstant('{tmp}\uninstall-service.ps1'));
+  Result := StrictLockBlocker(StagedScript('uninstall-service.ps1'));
   if Result <> '' then begin
     Log('Setup refused: ' + Result);
     Exit;
   end;
   WizardForm.PreparingLabel.Caption := CustomMessage('StatusStopping');
   ServicesStopped := True;
-  Code := RunSarimScript(ExpandConstant('{tmp}\install-service.ps1'), '-StopOnly ' + AppArg);
+  Code := RunSarimScript(StagedScript('install-service.ps1'), '-StopOnly ' + AppArg);
   if Code <> 0 then
-    Result := FmtMessage(CustomMessage('StopFailed'), [IntToStr(Code), ScriptLog]);
+    Result := ScriptFailure('StopFailed', Code);
 end;
 
 procedure CurStepChanged(CurStep: TSetupStep);
@@ -283,7 +503,7 @@ begin
   Code := RunSarimScript(ExpandConstant('{app}\scripts\install-service.ps1'), '-SkipCopy ' + AppArg);
   RegistrationOk := Code = 0;
   if not RegistrationOk then begin
-    Msg := FmtMessage(CustomMessage('RegisterFailed'), [IntToStr(Code), ScriptLog]);
+    Msg := ScriptFailure('RegisterFailed', Code);
     Log(Msg);
     SuppressibleMsgBox(Msg, mbCriticalError, MB_OK, IDOK);
   end;
@@ -302,17 +522,15 @@ var
 begin
   { Setup stopped the services but didn't get as far as registering the new files (cancelled, or failed while
     copying and rolled back): bring the existing installation back up instead of leaving it disabled. }
-  if not ServicesStopped then
-    Exit;
-  if RegistrationAttempted then
-    Exit;
-  if not FileExists(ExpandConstant('{app}\Sarim.Service.exe')) then
-    Exit;
-  Script := ExpandConstant('{app}\scripts\install-service.ps1');
-  if not FileExists(Script) then
-    Script := ExpandConstant('{tmp}\install-service.ps1');
-  Log('Setup did not finish; restarting the existing Sarim installation.');
-  RunSarimScript(Script, '-SkipCopy ' + AppArg);
+  if ServicesStopped and not RegistrationAttempted and FileExists(ExpandConstant('{app}\Sarim.Service.exe')) then begin
+    Script := ExpandConstant('{app}\scripts\install-service.ps1');
+    if not FileExists(Script) then
+      Script := StagedScript('install-service.ps1');
+    Log('Setup did not finish; restarting the existing Sarim installation.');
+    if RunSarimScript(Script, '-SkipCopy ' + AppArg) <> 0 then
+      KeepScriptLog := True;
+  end;
+  CleanUpStageDir;
 end;
 
 { ---------------------------------------------------------------- uninstall }
@@ -333,8 +551,14 @@ begin
       Exit;
     end;
     Reason := FmtMessage(CustomMessage('ScriptsMissing'), [ExpandConstant('{app}\scripts')]);
-  end else
-    Reason := StrictLockBlocker(UninstallScript);
+  end else begin
+    { The scripts run from the install folder's scripts\ (admin-only); only their transcript needs the protected folder. }
+    Reason := CreateStageDir;
+    if Reason <> '' then
+      Reason := FmtMessage(CustomMessage('StagingFailed'), [Reason])
+    else
+      Reason := StrictLockBlocker(UninstallScript);
+  end;
   if Reason <> '' then begin
     Log('Uninstall refused: ' + Reason);
     SuppressibleMsgBox(Reason, mbCriticalError, MB_OK, IDOK);
@@ -367,5 +591,10 @@ begin
   Code := RunSarimScript(UninstallScript, Args);
   { Raising here aborts the uninstall before any file is removed (exit code 1). }
   if Code <> 0 then
-    RaiseException(FmtMessage(CustomMessage('CleanupFailed'), [IntToStr(Code), ScriptLog]));
+    RaiseException(ScriptFailure('CleanupFailed', Code));
+end;
+
+procedure DeinitializeUninstall;
+begin
+  CleanUpStageDir;
 end;

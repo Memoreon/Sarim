@@ -72,17 +72,23 @@ if (($StopOnly -or $SkipCopy) -and ($PackageOnly -or $PackageDir)) { throw '-Sto
 if ($StopOnly -and $SkipCopy) { throw 'Use either -StopOnly or -SkipCopy, not both.' }
 
 # ---------------------------------------------------------------- self-elevation
+# Quotes one argument for Start-Process (Windows PowerShell 5.1 joins -ArgumentList with spaces and adds no quoting):
+# backslashes before a quote or the closing quote are doubled and quotes are escaped, as CommandLineToArgvW expects,
+# so a value can't end the argument early or swallow the closing quote (e.g. a path ending in '\').
+function ConvertTo-NativeArgument([string]$Value) {
+    '"' + ([regex]::Replace($Value, '(\\*)("|$)', { param($m) $m.Groups[1].Value * 2 + $(if ($m.Groups[2].Value) { '\"' } else { '' }) })) + '"'
+}
 $principal = New-Object Security.Principal.WindowsPrincipal([Security.Principal.WindowsIdentity]::GetCurrent())
 $isAdmin = $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
 if (($StopOnly -or $SkipCopy) -and -not $isAdmin) { throw 'Installer modes (-StopOnly / -SkipCopy) must run elevated.' }
 if (-not $PackageOnly -and -not $isAdmin) {
     Write-Host 'Administrator rights are required; asking Windows to elevate...' -ForegroundColor Yellow
-    $relaunch = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-NoExit', '-File', "`"$PSCommandPath`"")
+    $relaunch = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-NoExit', '-File', (ConvertTo-NativeArgument $PSCommandPath))
     foreach ($p in $PSBoundParameters.GetEnumerator()) {
         if ($p.Value -is [System.Management.Automation.SwitchParameter]) {
             if ($p.Value.IsPresent) { $relaunch += "-$($p.Key)" }
         } else {
-            $relaunch += "-$($p.Key)"; $relaunch += "`"$($p.Value)`""
+            $relaunch += "-$($p.Key)"; $relaunch += ConvertTo-NativeArgument ([string]$p.Value)
         }
     }
     Start-Process -FilePath (Get-Process -Id $PID).Path -Verb RunAs -ArgumentList $relaunch

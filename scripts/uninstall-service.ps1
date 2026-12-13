@@ -13,7 +13,7 @@
        HKEY_USERS (loading signed-out users' NTUSER.DAT when needed) and the Chrome/Edge/Brave DoH policies under
        HKLM; removes the extension token policy; strips the Sarim block from the hosts file.
     4. Removes C:\Program Files\Sarim and the Start Menu shortcut, then asks whether to keep or delete
-       C:\ProgramData\Sarim (its ACLs are reset before deleting).
+       C:\ProgramData\Sarim (never when it is a junction/symlink; its protected ACL is kept while deleting).
 
 .PARAMETER Force
     Uninstall even while a lock is active (development / recovery).
@@ -51,15 +51,21 @@ Set-StrictMode -Version Latest
 if ($LogFile) { try { Start-Transcript -Path $LogFile -Append | Out-Null } catch { Write-Warning "Could not start the log $LogFile ($($_.Exception.Message))." } }
 
 # ---------------------------------------------------------------- self-elevation
+# Quotes one argument for Start-Process (Windows PowerShell 5.1 joins -ArgumentList with spaces and adds no quoting):
+# backslashes before a quote or the closing quote are doubled and quotes are escaped, as CommandLineToArgvW expects,
+# so a value can't end the argument early or swallow the closing quote (e.g. a path ending in '\').
+function ConvertTo-NativeArgument([string]$Value) {
+    '"' + ([regex]::Replace($Value, '(\\*)("|$)', { param($m) $m.Groups[1].Value * 2 + $(if ($m.Groups[2].Value) { '\"' } else { '' }) })) + '"'
+}
 $principal = New-Object Security.Principal.WindowsPrincipal([Security.Principal.WindowsIdentity]::GetCurrent())
 if (-not $CheckLockOnly -and -not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
     Write-Host 'Administrator rights are required; asking Windows to elevate...' -ForegroundColor Yellow
-    $relaunch = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-NoExit', '-File', "`"$PSCommandPath`"")
+    $relaunch = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-NoExit', '-File', (ConvertTo-NativeArgument $PSCommandPath))
     foreach ($p in $PSBoundParameters.GetEnumerator()) {
         if ($p.Value -is [System.Management.Automation.SwitchParameter]) {
             if ($p.Value.IsPresent) { $relaunch += "-$($p.Key)" }
         } else {
-            $relaunch += "-$($p.Key)"; $relaunch += "`"$($p.Value)`""
+            $relaunch += "-$($p.Key)"; $relaunch += ConvertTo-NativeArgument ([string]$p.Value)
         }
     }
     Start-Process -FilePath (Get-Process -Id $PID).Path -Verb RunAs -ArgumentList $relaunch
@@ -461,10 +467,16 @@ if (Test-Path $DataDir) {
         $choice = if ($answer -match '^(y|yes|نعم)$') { 'Delete' } else { 'Keep' }
     }
     if ($choice -eq 'Delete') {
-        Write-Step "Deleting $DataDir"
-        [void](Invoke-Native 'icacls.exe' @($DataDir, '/reset', '/T', '/C', '/Q') -Quiet)   # back to inherited ACLs first
-        [void](Invoke-Native 'icacls.exe' @($DataDir, '/grant', '*S-1-5-32-544:(OI)(CI)F', '/T', '/C', '/Q') -Quiet)
-        Remove-Item $DataDir -Recurse -Force
+        # SEC-013: never follow a junction/symlink at the top: Remove-Item would delete whatever it points to.
+        if ((Get-Item -LiteralPath $DataDir -Force).Attributes -band [IO.FileAttributes]::ReparsePoint) {
+            Write-Warning "$DataDir is a junction/symlink (possible redirection attack); it was NOT deleted. Inspect and remove it manually."
+        } else {
+            Write-Step "Deleting $DataDir"
+            # No 'icacls /reset' first: that would briefly re-expose the folder to BUILTIN\Users through inherited
+            # ACEs. This elevated script already has Full control under the protected SYSTEM/Administrators DACL.
+            [void](Invoke-Native 'icacls.exe' @($DataDir, '/grant', '*S-1-5-32-544:(OI)(CI)F', '/T', '/C', '/Q') -Quiet)
+            Remove-Item -LiteralPath $DataDir -Recurse -Force
+        }
     } else {
         if ($createdBypass) { Remove-Item $DevBypass -Force -ErrorAction SilentlyContinue }
         Write-Host "`nKept $DataDir (re-installing picks up your blocklists and settings)."
