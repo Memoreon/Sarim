@@ -169,12 +169,42 @@ public sealed class TaskManagerPolicyManagerTests : IDisposable
         Assert.Equal(1, _hives.Get(Bob, Sub, Value));
     }
 
+    [Fact]
+    public void Symlinked_hive_is_reported_and_skipped_while_the_others_are_applied()
+    {
+        _hives.Load(Alice, Bob);
+        _hives.LinkedSid = Alice;
+
+        var error = Assert.Throws<AggregateException>(() => NewManager().Apply());
+
+        Assert.IsType<RegistrySymbolicLinkException>(Assert.Single(error.InnerExceptions));
+        Assert.Null(_hives.Get(Alice, Sub, Value));
+        Assert.Equal(1, _hives.Get(Bob, Sub, Value));
+    }
+
+    [Fact]
+    public void Symlinked_hive_stays_pending_on_restore_until_the_link_is_gone()
+    {
+        _hives.Load(Alice);
+        var manager = NewManager();
+        manager.Apply();
+
+        _hives.LinkedSid = Alice;
+        Assert.Equal(1, manager.Restore());
+        Assert.True(manager.HasPendingRestore);
+
+        _hives.LinkedSid = null;
+        Assert.Equal(0, manager.Restore());
+        Assert.Null(_hives.Get(Alice, Sub, Value));
+    }
+
     private sealed class FakeUserHives : IUserHiveRegistry
     {
         private readonly HashSet<string> _loaded = new(StringComparer.OrdinalIgnoreCase);
         private readonly Dictionary<string, object> _values = new(StringComparer.OrdinalIgnoreCase);
         public Action? OnSet { get; set; }
         public string? FailingSid { get; set; }
+        public string? LinkedSid { get; set; }
 
         public void Load(params string[] sids) { foreach (var s in sids) _loaded.Add(s); }
         public void Unload(string sid) => _loaded.Remove(sid);
@@ -187,12 +217,14 @@ public sealed class TaskManagerPolicyManagerTests : IDisposable
 
         public object? GetValue(string sid, string subKey, string valueName)
         {
+            if (sid == LinkedSid) throw new RegistrySymbolicLinkException($@"HKEY_USERS\{sid}\{subKey}");
             if (!_loaded.Contains(sid)) throw new InvalidOperationException("hive not loaded");
             return Get(sid, subKey, valueName);
         }
 
         public void SetValue(string sid, string subKey, string valueName, object value)
         {
+            if (sid == LinkedSid) throw new RegistrySymbolicLinkException($@"HKEY_USERS\{sid}\{subKey}");
             if (sid == FailingSid) throw new UnauthorizedAccessException("denied");
             if (!_loaded.Contains(sid)) throw new InvalidOperationException("hive not loaded");
             OnSet?.Invoke();
@@ -201,6 +233,7 @@ public sealed class TaskManagerPolicyManagerTests : IDisposable
 
         public void DeleteValue(string sid, string subKey, string valueName)
         {
+            if (sid == LinkedSid) throw new RegistrySymbolicLinkException($@"HKEY_USERS\{sid}\{subKey}");
             if (!_loaded.Contains(sid)) throw new InvalidOperationException("hive not loaded");
             _values.Remove($"{sid}\\{subKey}\\{valueName}");
         }

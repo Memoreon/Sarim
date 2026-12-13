@@ -19,6 +19,17 @@ public interface IUserHiveRegistry
 }
 
 /// <summary>
+/// A key on a user-hive path is a registry symbolic link (SEC-001). The operation was aborted before anything under
+/// the link was opened, created or changed. An <see cref="IOException"/>, so callers treat it like any other
+/// per-hive registry failure.
+/// </summary>
+public sealed class RegistrySymbolicLinkException(string path)
+    : IOException($"{path} is a registry symbolic link; Sarim does not write through registry links.")
+{
+    public string KeyPath { get; } = path;
+}
+
+/// <summary>
 /// Sets <c>DisableTaskMgr = 1</c> in every signed-in user's
 /// <c>Software\Microsoft\Windows\CurrentVersion\Policies\System</c> key while a strict lock is enforcing, and puts the
 /// previous values back afterwards. Like <see cref="DohPolicyManager"/>, each user's original value is written to a
@@ -165,6 +176,8 @@ public sealed partial class TaskManagerPolicyManager(IUserHiveRegistry hives, st
         }
     }
 
+    // RegistrySymbolicLinkException is an IOException: a linked hive counts as a failed hive (Apply reports it,
+    // Restore keeps its backup entry pending) and is never written through.
     private static bool IsRegistryFailure(Exception ex) =>
         ex is UnauthorizedAccessException or System.Security.SecurityException or IOException or InvalidOperationException;
 

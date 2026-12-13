@@ -183,16 +183,119 @@ function Restore-DohPolicies {
     }
 }
 
-function Set-UserHiveValue([string]$HiveRoot, $Entry) {
-    $path = "Registry::$HiveRoot\$TaskMgrSubKey"
-    switch ($Entry.Kind) {
-        'dword'  { New-Item -Path $path -Force | Out-Null; New-ItemProperty -Path $path -Name 'DisableTaskMgr' -Value ([int]$Entry.Dword) -PropertyType DWord -Force | Out-Null }
-        'string' { New-Item -Path $path -Force | Out-Null; New-ItemProperty -Path $path -Name 'DisableTaskMgr' -Value ([string]$Entry.Text) -PropertyType String -Force | Out-Null }
-        default  { if (Test-Path $path) { Remove-ItemProperty -Path $path -Name 'DisableTaskMgr' -ErrorAction SilentlyContinue } }
+# SEC-001: a user can turn any key on their own policy path into a registry symbolic link (REG_LINK
+# "SymbolicLinkValue") so that an elevated write lands in a key of their choosing. Like Sarim.Service, the uninstaller
+# walks HKEY_USERS\<hive>\<subkey> one segment at a time with REG_OPTION_OPEN_LINK, refuses as soon as a segment is
+# a link, creates missing segments on the verified parent, and reads/writes only through the final verified handle.
+function Initialize-UserHiveGuard {
+    if ('SarimUserHive' -as [type]) { return }
+    Add-Type -TypeDefinition @'
+using System;
+using System.ComponentModel;
+using System.IO;
+using System.Runtime.InteropServices;
+using Microsoft.Win32;
+using Microsoft.Win32.SafeHandles;
+
+public sealed class SarimRegistryLinkException : IOException
+{
+    public SarimRegistryLinkException(string path) : base(path + " is a registry symbolic link; refusing to follow it.") { KeyPath = path; }
+    public string KeyPath { get; private set; }
+}
+
+public static class SarimUserHive
+{
+    const uint OpenLink = 0x8, RegLink = 6;
+    const int KeyRead = 0x20019, KeyWrite = 0x20006, Wow64_64 = 0x100;
+    const int Success = 0, FileNotFound = 2, AccessDenied = 5, MoreData = 234;
+
+    [DllImport("advapi32.dll", EntryPoint = "RegOpenKeyExW", CharSet = CharSet.Unicode)]
+    static extern int RegOpenKeyEx(SafeRegistryHandle key, string subKey, uint options, int sam, out SafeRegistryHandle result);
+
+    [DllImport("advapi32.dll", EntryPoint = "RegCreateKeyExW", CharSet = CharSet.Unicode)]
+    static extern int RegCreateKeyEx(SafeRegistryHandle key, string subKey, uint reserved, string cls, uint options, int sam,
+        IntPtr securityAttributes, out SafeRegistryHandle result, out uint disposition);
+
+    [DllImport("advapi32.dll", EntryPoint = "RegQueryValueExW", CharSet = CharSet.Unicode)]
+    static extern int RegQueryValueEx(SafeRegistryHandle key, string name, IntPtr reserved, out uint type, IntPtr data, ref uint size);
+
+    public static bool IsSymbolicLink(SafeRegistryHandle key)
+    {
+        uint type, size = 0;
+        int error = RegQueryValueEx(key, "SymbolicLinkValue", IntPtr.Zero, out type, IntPtr.Zero, ref size);
+        return (error == Success || error == MoreData) && type == RegLink;
     }
+
+    /// Opens HKEY_USERS\hive\subKey without following links; null when a segment is missing and create is false.
+    public static RegistryKey Open(string hive, string subKey, bool write, bool create)
+    {
+        if (string.IsNullOrEmpty(hive) || hive.Contains("\\")) throw new ArgumentException("Invalid hive name.", "hive");
+        int sam = (write ? KeyRead | KeyWrite : KeyRead) | Wow64_64;
+        SafeRegistryHandle users = new SafeRegistryHandle(new IntPtr(unchecked((int)0x80000003)), false);
+        string path = "HKEY_USERS\\" + hive;
+        SafeRegistryHandle current;
+        int error = RegOpenKeyEx(users, hive, OpenLink, sam, out current);
+        if (error == FileNotFound) { current.Dispose(); throw new InvalidOperationException(path + " is not loaded."); }
+        Check(error, current, path);
+        Reject(current, path);
+        foreach (string segment in subKey.Split(new[] { '\\' }, StringSplitOptions.RemoveEmptyEntries))
+        {
+            path += "\\" + segment;
+            SafeRegistryHandle next;
+            uint disposition;
+            error = RegOpenKeyEx(current, segment, OpenLink, sam, out next);
+            if (error == FileNotFound)
+            {
+                next.Dispose();
+                if (!create) { current.Dispose(); return null; }
+                error = RegCreateKeyEx(current, segment, 0, null, OpenLink, sam, IntPtr.Zero, out next, out disposition);
+            }
+            current.Dispose();
+            Check(error, next, path);
+            current = next;
+            Reject(current, path);
+        }
+        return RegistryKey.FromHandle(current, RegistryView.Registry64);
+    }
+
+    static void Reject(SafeRegistryHandle key, string path)
+    {
+        if (!IsSymbolicLink(key)) return;
+        key.Dispose();
+        throw new SarimRegistryLinkException(path);
+    }
+
+    static void Check(int error, SafeRegistryHandle handle, string path)
+    {
+        if (error == Success) return;
+        handle.Dispose();
+        string message = path + ": " + new Win32Exception(error).Message;
+        if (error == AccessDenied) throw new UnauthorizedAccessException(message);
+        throw new IOException(message);
+    }
+}
+'@
+}
+
+function Set-UserHiveValue([string]$HiveName, $Entry) {
+    $create = $Entry.Kind -eq 'dword' -or $Entry.Kind -eq 'string'
+    $key = [SarimUserHive]::Open($HiveName, $TaskMgrSubKey, $true, $create)
+    if ($null -eq $key) { return }
+    try {
+        switch ($Entry.Kind) {
+            'dword'  { $key.SetValue('DisableTaskMgr', [int]$Entry.Dword, [Microsoft.Win32.RegistryValueKind]::DWord) }
+            'string' { $key.SetValue('DisableTaskMgr', [string]$Entry.Text, [Microsoft.Win32.RegistryValueKind]::String) }
+            default  { $key.DeleteValue('DisableTaskMgr', $false) }
+        }
+    } finally { $key.Dispose() }
+}
+
+function Write-RegistryLinkWarning([string]$Sid, $ErrorRecord) {
+    Write-Warning "SECURITY: $($ErrorRecord.Exception.Message) Task Manager policy for $Sid was left untouched; taskmgr-backup.json is kept."
 }
 
 function Restore-TaskManagerPolicy {
+    Initialize-UserHiveGuard
     $backup = Join-Path $DataDir 'taskmgr-backup.json'
     $entries = @()
     if (Test-Path $backup) {
@@ -207,14 +310,25 @@ function Restore-TaskManagerPolicy {
 
     if ($null -eq $entries) {
         # Recovery mode: only S-1-5-21-* / S-1-12-1-* user hives, never .DEFAULT, service SIDs or *_Classes.
+        $linked = $false
         Get-ChildItem 'Registry::HKEY_USERS' | Where-Object { $_.PSChildName -match '^S-1-(5-21|12-1)(-\d+){4}$' } | ForEach-Object {
-            $path = "Registry::HKEY_USERS\$($_.PSChildName)\$TaskMgrSubKey"
-            if ((Test-Path $path) -and ((Get-ItemProperty $path).PSObject.Properties['DisableTaskMgr']) -and (Get-ItemProperty $path).DisableTaskMgr -eq 1) {
-                Remove-ItemProperty $path -Name 'DisableTaskMgr'
-                Write-Host "   Task Manager re-enabled for $($_.PSChildName)"
+            $sid = $_.PSChildName
+            try {
+                $key = [SarimUserHive]::Open($sid, $TaskMgrSubKey, $true, $false)
+                if ($null -eq $key) { return }
+                try {
+                    $value = $key.GetValue('DisableTaskMgr', $null, [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)
+                    if ($value -is [int] -and $value -eq 1) {
+                        $key.DeleteValue('DisableTaskMgr', $false)
+                        Write-Host "   Task Manager re-enabled for $sid"
+                    }
+                } finally { $key.Dispose() }
+            } catch [SarimRegistryLinkException] {
+                Write-RegistryLinkWarning $sid $_
+                $linked = $true
             }
         }
-        if (Test-Path $backup) { Remove-Item $backup -Force }
+        if ((Test-Path $backup) -and -not $linked) { Remove-Item $backup -Force }
         return
     }
 
@@ -222,8 +336,13 @@ function Restore-TaskManagerPolicy {
     foreach ($e in $entries) {
         if ($e.Sid -notmatch '^S-1-(5-21|12-1)(-\d+){4}$') { continue }
         if (Test-Path "Registry::HKEY_USERS\$($e.Sid)") {
-            Set-UserHiveValue "HKEY_USERS\$($e.Sid)" $e
-            Write-Host "   Task Manager restored for $($e.Sid)"
+            try {
+                Set-UserHiveValue $e.Sid $e
+                Write-Host "   Task Manager restored for $($e.Sid)"
+            } catch [SarimRegistryLinkException] {
+                Write-RegistryLinkWarning $e.Sid $_
+                $remaining += $e
+            }
             continue
         }
         # Signed-out user: load their hive temporarily.
@@ -233,8 +352,11 @@ function Restore-TaskManagerPolicy {
         $mount = "HKU\SarimUninstall_$([Guid]::NewGuid().ToString('N').Substring(0, 8))"
         if ((Invoke-Native 'reg.exe' @('load', $mount, $ntuser) -Quiet) -ne 0) { Write-Warning "Could not load the hive of $($e.Sid); it will keep DisableTaskMgr."; $remaining += $e; continue }
         try {
-            Set-UserHiveValue ($mount -replace '^HKU', 'HKEY_USERS') $e
+            Set-UserHiveValue ($mount -replace '^HKU\\', '') $e
             Write-Host "   Task Manager restored for signed-out user $($e.Sid)"
+        } catch [SarimRegistryLinkException] {
+            Write-RegistryLinkWarning $e.Sid $_
+            $remaining += $e
         } finally {
             [GC]::Collect(); [GC]::WaitForPendingFinalizers()
             [void](Invoke-Native 'reg.exe' @('unload', $mount) -Quiet)
