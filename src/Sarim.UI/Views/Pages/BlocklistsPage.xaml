@@ -165,7 +165,9 @@
                                Command="{Binding CreateListCommand}" Content="{DynamicResource Lists.Create}" Icon="{ui:SymbolIcon Add24}" />
                 </StackPanel>
                 <Border Height="1" Background="{DynamicResource CardStrokeColorDefaultBrush}" DockPanel.Dock="Top" />
+                <!-- Long group names trim inside the card instead of widening the list (no horizontal scroll). -->
                 <ui:ListView Margin="6,8" ItemsSource="{Binding Lists}" SelectedItem="{Binding Selected}"
+                             ScrollViewer.HorizontalScrollBarVisibility="Disabled" HorizontalContentAlignment="Stretch"
                              behaviors:KeyCommands.DeleteCommand="{Binding DeleteListCommand}">
                     <ui:ListView.ItemTemplate>
                         <DataTemplate DataType="{x:Type vm:BlockListItem}">
@@ -176,7 +178,7 @@
                                 </Grid.ColumnDefinitions>
                                 <StackPanel>
                                     <TextBlock FontSize="15" FontWeight="SemiBold" Text="{Binding Name}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Name}" />
-                                    <TextBlock Style="{StaticResource Caption}" Text="{Binding Summary}" />
+                                    <TextBlock Style="{StaticResource Caption}" Text="{Binding Summary}" TextTrimming="CharacterEllipsis" />
                                 </StackPanel>
                                 <ui:SymbolIcon Grid.Column="1" Margin="8,0,0,0" FlowDirection="LeftToRight" Foreground="{DynamicResource StrictLockBrush}"
                                                Symbol="LockClosed24" ToolTip="{DynamicResource Common.Locked}"
@@ -309,9 +311,10 @@
                                         <ColumnDefinition Width="*" />
                                         <ColumnDefinition Width="Auto" />
                                     </Grid.ColumnDefinitions>
-                                    <!-- Domain / URL input is an LTR island even in the Arabic UI. -->
+                                    <!-- Domain / URL input is an LTR island even in the Arabic UI; only its hint follows the UI direction. -->
                                     <ui:TextBox AutomationProperties.Name="{DynamicResource Lists.WebValueA11y}"
                                                 FlowDirection="LeftToRight" TextAlignment="Left" NumberSubstitution.Substitution="European"
+                                                behaviors:PlaceholderFlow.FlowDirection="{Binding FlowDirection, Source={x:Static services:LocalizationService.Instance}}"
                                                 PlaceholderText="{Binding NewWebPlaceholder}"
                                                 Text="{Binding NewWebValue, UpdateSourceTrigger=PropertyChanged}">
                                         <ui:TextBox.InputBindings>
