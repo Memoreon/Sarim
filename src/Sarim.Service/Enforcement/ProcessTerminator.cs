@@ -24,7 +24,8 @@ public sealed class ProcessTerminator(IProcessController processes, ISystemEnvir
             if (process.Id == ownId || !matcher.IsBlocked(process))
                 continue;
 
-            if (!processes.TryKill(process.Id))
+            // Re-verified against the image path read from the very handle that is terminated (SEC-009).
+            if (!processes.TryKill(process.Id, current => current.Id != ownId && matcher.IsBlocked(current)))
             {
                 logger.LogDebug("Could not terminate {Name} ({Pid}).", process.Name, process.Id);
                 continue;

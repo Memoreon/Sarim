@@ -68,4 +68,15 @@ public class ProcessTerminatorTests : DatabaseTestBase
         Assert.Empty(await NewTerminator().SweepAsync(SteamBlocked, CancellationToken.None));
         Assert.Empty(await new LogRepository(Db).GetRecentAsync(10));
     }
+
+    [Fact]
+    public async Task Pid_reused_by_an_unblocked_process_before_the_kill_is_left_alone()
+    {
+        _processes.Running.Add(new ProcessInfo(10, "steam.exe", null));
+        _processes.IdentityAtKill[10] = new ProcessInfo(10, "notepad.exe", @"c:\windows\notepad.exe");
+
+        Assert.Empty(await NewTerminator().SweepAsync(SteamBlocked, CancellationToken.None));
+        Assert.Empty(_processes.Killed);
+        Assert.Empty(await new LogRepository(Db).GetRecentAsync(10));
+    }
 }

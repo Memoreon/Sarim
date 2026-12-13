@@ -6,9 +6,10 @@ using Microsoft.Win32;
 namespace Sarim.UI.Services;
 
 /// <summary>
-/// The service runs in session 0 and can't lock the interactive desktop, so the desktop app does it:
-/// while a Workstation Lock is enforcing it locks the workstation once, then again every time the
-/// user signs back in. Gated twice (CLAUDE.md §4): the service must report strict enforcement allowed,
+/// Fast UX layer for a Workstation Lock: while one is enforcing, the desktop app locks the workstation
+/// once, then again every time the user signs back in. It is not the enforcement boundary: the session 0
+/// service independently disconnects interactive sessions (WorkstationLockEnforcer, WTSDisconnectSession),
+/// so killing or suspending Sarim.UI.exe can't bypass the lock. Gated twice (CLAUDE.md §4): the service must report strict enforcement allowed,
 /// and this process's own guard must agree (never in DEBUG builds or with DEV_BYPASS.flag).
 /// </summary>
 public sealed partial class WorkstationSessionLocker : IDisposable

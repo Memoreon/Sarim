@@ -22,7 +22,10 @@ public sealed class BrowserWatchdogEnforcer(IProcessController processes, ISyste
         if (targets.Count == 0)
             return [];
 
-        var killed = targets.Where(p => processes.TryKill(p.Id)).ToList();
+        // The process behind each id must still be the same browser when the kill handle is opened (SEC-009).
+        var killed = targets.Where(p => processes.TryKill(p.Id, current =>
+            BrowserWatchdog.BrowserForExecutable(current.Name) is { } browser &&
+            browser == BrowserWatchdog.BrowserForExecutable(p.Name))).ToList();
         foreach (var group in killed.GroupBy(p => BrowserWatchdog.BrowserForExecutable(p.Name)))
         {
             logger.LogWarning("Terminated {Browser} ({Count} processes): no Sarim extension heartbeat.", group.Key, group.Count());

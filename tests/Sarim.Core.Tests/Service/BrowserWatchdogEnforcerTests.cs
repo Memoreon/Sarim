@@ -90,4 +90,14 @@ public sealed class BrowserWatchdogEnforcerTests : DatabaseTestBase
         Assert.Empty(await SweepAfter(TimeSpan.FromSeconds(7), WebBlock));
         Assert.Empty(await new LogRepository(Db).GetRecentAsync(10));
     }
+
+    [Fact]
+    public async Task Pid_reused_by_a_non_browser_before_the_kill_is_left_alone()
+    {
+        _processes.Running.Add(new ProcessInfo(1, "chrome.exe", null));
+        _processes.IdentityAtKill[1] = new ProcessInfo(1, "code.exe", @"c:\tools\code.exe");
+
+        Assert.Empty(await SweepAfter(TimeSpan.FromSeconds(7), WebBlock));
+        Assert.Empty(_processes.Killed);
+    }
 }

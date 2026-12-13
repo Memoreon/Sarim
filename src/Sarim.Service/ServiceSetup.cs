@@ -71,10 +71,13 @@ public static class ServiceSetup
         services.AddSingleton(_ => new LockStateMarker(Path.Combine(dataDirectory, "lock-state.json")));
         services.AddSingleton(sp => new GuardianWatchdog(new WindowsServiceControl(SarimConstants.GuardianServiceName),
             sp.GetRequiredService<ISystemEnvironmentGuard>(), sp.GetRequiredService<ILogger<GuardianWatchdog>>()));
+        services.AddSingleton<INativeProcessApi, Win32ProcessApi>();
         services.AddSingleton<IProcessController, WindowsProcessController>();
         services.AddSingleton<ProcessTerminator>();
         services.AddSingleton(sp => new BrowserWatchdog(sp.GetRequiredService<ISystemClock>(), sp.GetRequiredService<HeartbeatTracker>()));
         services.AddSingleton<BrowserWatchdogEnforcer>();
+        services.AddSingleton<IInteractiveSessionControl, WtsInteractiveSessionControl>();
+        services.AddSingleton<WorkstationLockEnforcer>();
         services.AddSingleton(sp => new ExtensionPolicyPublisher(sp.GetRequiredService<IRegistryStore>()));
 
         services.AddSingleton(sp => new HeartbeatTracker(sp.GetRequiredService<ISystemClock>()));
