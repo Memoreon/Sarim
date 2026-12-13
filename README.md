@@ -1,3 +1,9 @@
+<div align="center">
+
+**English** | [العربية](README.ar.md)
+
+</div>
+
 # صَارِم — Sarim
 
 **Sarim** (Arabic for "strict, resolute") is a tamper-resistant website, app and full-PC blocker for Windows 11.
@@ -8,12 +14,38 @@ The UI is Arabic-first (English is available in Settings). The same name is used
 executables (`Sarim.*.exe`), the service names (`Sarim`, `SarimGuardian`), the pipe `Sarim_IPC_Pipe` and the
 data folder `%ProgramData%\Sarim`.
 
+## Features
+
+- **Website blocking** through a managed section of the Windows `hosts` file, with DNS-over-HTTPS turned off in
+  Chrome, Edge and Brave while a web block is active so the browser can't route around it.
+- **URL path, keyword and page-title blocking** through the browser extension, for example `youtube.com/shorts/*`
+  while the rest of `youtube.com` stays open. Blocked tabs show a clean page with the time left.
+- **App blocking**: blocked programs are closed within about a second, matched by executable name or path.
+- **Workstation Lock**: locks the Windows session and keeps desktop apps blocked for a set time.
+- **Lock modes**: Timer, Schedule (recurring weekly windows), Random Text (type a long random string to unlock
+  early) and Restart (until the next reboot).
+- **Tamper resistance**: two services that restart each other, a browser watchdog for a disabled extension or
+  private windows, and an installer that refuses to upgrade or uninstall during a strict lock.
+- **Arabic-first interface** with English available, plus a tray icon.
+
+## Requirements
+
+- Windows 11, x64, and an administrator account to install.
+- **.NET 10 Desktop Runtime (x64)** and **ASP.NET Core Runtime 10 (x64)**, both installed machine-wide. Since 0.5.0
+  the installer doesn't bundle .NET; Setup checks for both runtimes and refuses to install (exit code 1) if either
+  is missing. Per-user installs don't count, because the Sarim services run as LocalSystem. To install them:
+  ```powershell
+  winget install -e --id Microsoft.DotNet.DesktopRuntime.10
+  winget install -e --id Microsoft.DotNet.AspNetCore.10
+  ```
+- Chrome, Edge or Brave for URL, keyword and page-title blocking.
+
 ## Download and install
 
 1. Download `Sarim-Setup-<version>.exe` and `SHA256SUMS.txt` from the project's **GitHub Releases** page.
 2. Check the download (optional but recommended), in PowerShell in the download folder:
    ```powershell
-   (Get-FileHash .\Sarim-Setup-0.4.0.exe -Algorithm SHA256).Hash.ToLower()   # compare with SHA256SUMS.txt
+   (Get-FileHash .\Sarim-Setup-0.5.0.exe -Algorithm SHA256).Hash.ToLower()   # compare with SHA256SUMS.txt
    ```
 3. Run it and accept the administrator prompt. Setup speaks Arabic on Arabic Windows and English elsewhere.
    It installs to `C:\Program Files\Sarim`, registers both services, creates the Start Menu shortcut
@@ -31,7 +63,7 @@ to start, before anything is stopped or removed. `/FORCE` overrides that for dev
 ### Silent install (IT, scripts, winget)
 
 ```powershell
-Sarim-Setup-0.4.0.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART            # install or upgrade
+Sarim-Setup-0.5.0.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART            # install or upgrade
 & "C:\Program Files\Sarim\unins000.exe" /VERYSILENT /SUPPRESSMSGBOXES /NORESTART   # uninstall, keeps data
 & "C:\Program Files\Sarim\unins000.exe" /VERYSILENT /SUPPRESSMSGBOXES /PURGEDATA   # uninstall and delete data
 ```
@@ -39,7 +71,7 @@ Sarim-Setup-0.4.0.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART            # inst
 | Exit code | Meaning |
 |---|---|
 | 0 | Success |
-| 1 | Refused at startup: a strict lock is active, or the lock check failed. Uninstall: refused or cleanup failed, nothing removed |
+| 1 | Refused at startup: a strict lock is active, the lock check failed, or a required .NET 10 runtime is missing. Uninstall: refused or cleanup failed, nothing removed |
 | 7 | Refused in *Preparing to install*: a lock started meanwhile, or the services couldn't be stopped |
 | 10 | Files installed, but registering or starting the services failed |
 
@@ -56,6 +88,8 @@ winget install --id <Publisher>.Sarim -e        # placeholder id
 winget upgrade --id <Publisher>.Sarim -e
 winget uninstall --id <Publisher>.Sarim -e
 ```
+
+winget then installs the two required .NET 10 runtimes automatically, as package dependencies.
 
 ## Architecture
 
@@ -172,8 +206,7 @@ so load it from that folder rather than from the repository.
 
 ## Install on your main Windows 11 PC
 
-Requirements: Windows 11 x64, the [.NET 10 SDK](https://dotnet.microsoft.com/download) (only needed to publish),
-and an administrator account.
+Requirements: everything under [Requirements](#requirements), plus the [.NET 10 SDK](https://dotnet.microsoft.com/download) (only needed to publish).
 
 1. **Try a package in Windows Sandbox first** (above).
 2. **Install.** From the repository, run:
@@ -181,7 +214,7 @@ and an administrator account.
    powershell -ExecutionPolicy Bypass -File .\scripts\install-service.ps1
    ```
    The script asks for elevation, then:
-   - publishes self-contained single-file Release builds to `C:\Program Files\Sarim` and secures both folders
+   - publishes Release builds to `C:\Program Files\Sarim` and secures both folders
    - registers `Sarim` (display name `صَارِم — Sarim Focus Service`) and `SarimGuardian` as automatic
      LocalSystem services, each restarting 1 s after a failure, up to 3 times a day
    - creates the Start Menu shortcut **صَارِم (Sarim)** and starts both services
@@ -250,7 +283,7 @@ and nothing is installed on the build machine:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\scripts\build-installer.ps1             # version from Sarim.UI.csproj
-powershell -ExecutionPolicy Bypass -File .\scripts\build-installer.ps1 -Version 0.4.0
+powershell -ExecutionPolicy Bypass -File .\scripts\build-installer.ps1 -Version 0.5.0
 ```
 
 It runs `install-service.ps1 -PackageOnly` (→ `artifacts\Sarim-package`), compiles `installer\Sarim.iss` into
@@ -265,8 +298,8 @@ vendored in `installer\Languages\Arabic.isl`, so builds don't depend on which tr
 Bump `<Version>` in `src\Sarim.UI\Sarim.UI.csproj`, commit, then push a matching tag:
 
 ```powershell
-git tag v0.4.0
-git push origin v0.4.0
+git tag v0.5.0
+git push origin v0.5.0
 ```
 
 `.github/workflows/release.yml` checks that the tag matches `<Version>`, runs `dotnet test -c Release`, builds the
