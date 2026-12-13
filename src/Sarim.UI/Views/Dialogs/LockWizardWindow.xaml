@@ -16,7 +16,7 @@
     Language="{Binding XmlLanguage, Source={x:Static services:LocalizationService.Instance}}"
     Title="{DynamicResource Wiz.Title}"
     Width="640"
-    MinHeight="380"
+    MinHeight="240"
     MaxHeight="640"
     SizeToContent="Height"
     ExtendsContentIntoTitleBar="True"

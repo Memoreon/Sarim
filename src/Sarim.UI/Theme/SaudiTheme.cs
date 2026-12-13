@@ -1,4 +1,5 @@
-﻿using System.Windows;
+﻿using System.ComponentModel;
+using System.Windows;
 using System.Windows.Media;
 using Microsoft.Win32;
 using Wpf.Ui.Appearance;
@@ -40,9 +41,10 @@ public static class SaudiTheme
     public static void Initialize(AppearanceMode mode)
     {
         ApplicationThemeManager.Changed += (theme, _) => ApplyOverlay(theme);
-        // Windows opened later (wizard, unlock, picker) get Wpf.Ui's neutral background on load; re-pin them too.
+        // Windows opened later (wizard, unlock, picker) get Wpf.Ui's neutral background on load and again after it
+        // (FluentWindow's backdrop handling writes #202020 / #FAFAFA directly); pin them and keep them pinned.
         EventManager.RegisterClassHandler(typeof(Window), FrameworkElement.LoadedEvent, new RoutedEventHandler((sender, _) =>
-            ((Window)sender).SetResourceReference(Window.BackgroundProperty, "SarimCanvasBrush")));
+            GuardCanvas((Window)sender)));
         SystemEvents.SessionSwitch += (_, e) =>
         {
             if (e.Reason == SessionSwitchReason.SessionUnlock)
@@ -106,6 +108,33 @@ public static class SaudiTheme
     {
         foreach (Window window in Application.Current.Windows)
             window.SetResourceReference(Window.BackgroundProperty, "SarimCanvasBrush");
+    }
+
+    private static readonly DependencyPropertyDescriptor BackgroundDescriptor =
+        DependencyPropertyDescriptor.FromProperty(System.Windows.Controls.Control.BackgroundProperty, typeof(Window));
+    private static readonly HashSet<Window> Guarded = [];
+
+    /// <summary>
+    /// Points a window at the canvas token and re-points it whenever something (Wpf.Ui's backdrop code) overwrites
+    /// Background with a plain brush, whatever the timing. A resource reference reads back as an expression, not a
+    /// Brush, so only foreign writes trigger a re-pin. The hook is removed when the window closes.
+    /// </summary>
+    private static void GuardCanvas(Window window)
+    {
+        window.SetResourceReference(Window.BackgroundProperty, "SarimCanvasBrush");
+        if (!Guarded.Add(window)) return;
+
+        EventHandler onChanged = (_, _) =>
+        {
+            if (window.ReadLocalValue(Window.BackgroundProperty) is Brush)
+                window.Dispatcher.BeginInvoke(() => window.SetResourceReference(Window.BackgroundProperty, "SarimCanvasBrush"));
+        };
+        BackgroundDescriptor.AddValueChanged(window, onChanged);
+        window.Closed += (_, _) =>
+        {
+            BackgroundDescriptor.RemoveValueChanged(window, onChanged);
+            Guarded.Remove(window);
+        };
     }
 
     /// <summary>
