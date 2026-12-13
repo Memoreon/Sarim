@@ -155,6 +155,9 @@ Source: "{#PackageDir}\scripts\install-service.ps1"; Flags: dontcopy
 ; .deps.json + .runtimeconfig.json, the shared DLLs (Sarim.Core.dll, NuGet packages, native e_sqlite3.dll),
 ; appsettings.json, Assets\ (font licence), Extension\ and scripts\.
 Source: "{#PackageDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+; Sarim's MIT licence and the third-party notices (OFL-1.1 font, MIT/Apache-2.0 libraries) must ship with the binaries.
+Source: "..\LICENSE"; DestDir: "{app}"; DestName: "LICENSE.txt"; Flags: ignoreversion
+Source: "..\THIRD-PARTY-NOTICES.txt"; DestDir: "{app}"; Flags: ignoreversion
 
 [InstallDelete]
 ; Folders whose file list may change between versions; everything else is overwritten in place.

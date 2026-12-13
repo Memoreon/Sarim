@@ -206,6 +206,32 @@ and an administrator account.
 **If you're locked out by mistake:** create `C:\ProgramData\Sarim\DEV_BYPASS.flag` from an elevated prompt,
 in Safe Mode if necessary. Every block lifts within a few seconds, and the uninstaller then works without `-Force`.
 
+## Strict Lock and system enforcement notice
+
+Strict locks (Timer, Schedule, Random Text and Restart locks) and Workstation Lock are **designed to be hard to
+bypass**. While one is active, Sarim may:
+
+- close blocked apps, and close Chrome, Edge or Brave when the Sarim extension stops responding
+- edit the `hosts` file and browser DNS policies, and lock the Windows session
+- disable Task Manager
+- refuse to stop, edit or uninstall Sarim (the installer and `uninstall-service.ps1` both check) until the lock ends
+
+You choose every block and lock you set, and you are responsible for it. Before you lock, check that you won't
+need a blocked app, site or the PC during that time. Sarim is provided **"as is", without warranty of any kind**;
+the authors are not liable for lost work, missed deadlines or any other loss caused by a lock you configured. See
+[LICENSE](LICENSE) for the full terms. If you lock yourself in by mistake, the recovery step above
+(`DEV_BYPASS.flag`) lifts every block, but it needs administrator rights, so keep an admin account you can use.
+
+## License and third-party notices
+
+Sarim is open source under the [MIT License](LICENSE). It includes the IBM Plex Sans Arabic font (SIL Open Font
+License 1.1) and third-party libraries such as WPF-UI, CommunityToolkit.Mvvm, Microsoft.Data.Sqlite and SQLitePCLRaw;
+their copyright notices and license texts are in [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt). The installer
+copies `LICENSE.txt` and `THIRD-PARTY-NOTICES.txt` into `C:\Program Files\Sarim`.
+
+Sarim is an independent project. It is not affiliated with, endorsed by or sponsored by the makers of any other
+productivity, focus or blocking software. All trademarks belong to their respective owners.
+
 ## Development
 
 ```powershell
