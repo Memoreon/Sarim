@@ -41,12 +41,7 @@
   "web_accessible_resources": [
     {
       "resources": [
-        "blocked.html",
-        "blocked.css",
-        "ui/*",
-        "src/*",
-        "icons/*",
-        "assets/*"
+        "blocked.html"
       ],
       "matches": [
         "<all_urls>"

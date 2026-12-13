@@ -10,8 +10,8 @@
     2. Disables both services (the watchdogs never restart a Disabled service), stops Sarim.Guardian FIRST so it
        can't respawn the service, then stops and deletes Sarim.Service.
     3. Restores registry policies from the service's own backups: DisableTaskMgr in every user hive under
-       HKEY_USERS (loading signed-out users' NTUSER.DAT when needed) and the Chrome/Edge/Brave DoH policies under
-       HKLM; removes the extension token policy; strips the Sarim block from the hosts file.
+       HKEY_USERS (loading signed-out users' NTUSER.DAT when needed), the Chrome/Edge/Brave/Firefox DoH policies and
+       the Chrome/Edge/Brave Guest mode policy under HKLM; removes the extension token policy; strips the Sarim block from the hosts file.
     4. Removes C:\Program Files\Sarim and the Start Menu shortcut, then asks whether to keep or delete
        C:\ProgramData\Sarim (never when it is a junction/symlink; its protected ACL is kept while deleting).
 
@@ -82,6 +82,7 @@ $DevBypass    = Join-Path $DataDir 'DEV_BYPASS.flag'
 $Shortcut     = Join-Path $env:ProgramData 'Microsoft\Windows\Start Menu\Programs\صَارِم (Sarim).lnk'
 $HostsPath    = Join-Path $env:SystemRoot 'System32\drivers\etc\hosts'
 $BrowserPolicyKeys = @('SOFTWARE\Policies\Google\Chrome', 'SOFTWARE\Policies\Microsoft\Edge', 'SOFTWARE\Policies\BraveSoftware\Brave')
+$FirefoxDohKey = 'SOFTWARE\Policies\Mozilla\Firefox\DNSOverHTTPS'
 $TaskMgrSubKey = 'Software\Microsoft\Windows\CurrentVersion\Policies\System'
 
 function Write-Step([string]$Text) { Write-Host "`n==> $Text" -ForegroundColor Cyan }
@@ -166,27 +167,61 @@ function Restore-HklmValue([string]$KeyPath, [string]$Name, $Entry) {
     }
 }
 
-function Restore-DohPolicies {
-    $backup = Join-Path $DataDir 'doh-backup.json'
+# Deletes HKLM\$KeyPath when it holds no values and no subkeys, then each parent left empty, stopping at
+# SOFTWARE\Policies: an empty policy key still marks a browser as managed (Firefox says so on every start).
+function Remove-EmptyPolicyKey([string]$KeyPath) {
+    $stopAt = 'SOFTWARE\Policies'
+    $key = $KeyPath.Trim('\')
+    while ($key.Length -gt $stopAt.Length -and $key.StartsWith("$stopAt\", [StringComparison]::OrdinalIgnoreCase)) {
+        $path = "Registry::HKEY_LOCAL_MACHINE\$key"
+        if (Test-Path $path) {
+            $item = Get-Item -Path $path
+            if ($item.ValueCount -gt 0 -or $item.SubKeyCount -gt 0) { return }
+            Remove-Item -Path $path -Force
+        }
+        $key = $key.Substring(0, $key.LastIndexOf('\'))
+    }
+}
+
+# Restores one of the service's HKLM policy backups. When it is missing (-Force) or unreadable, removes only the
+# values that still equal what Sarim enforces ($Enforced: KeyPath, ValueName, Value).
+function Restore-PolicyBackup([string]$FileName, [string]$Label, [object[]]$Enforced) {
+    $backup = Join-Path $DataDir $FileName
     if (Test-Path $backup) {
         try {
-            foreach ($e in @(Get-Content $backup -Raw | ConvertFrom-Json)) { Restore-HklmValue $e.KeyPath $e.ValueName $e }
+            $entries = @(Get-Content $backup -Raw | ConvertFrom-Json)
+            foreach ($e in $entries) { Restore-HklmValue $e.KeyPath $e.ValueName $e }
+            foreach ($k in @($entries | ForEach-Object { $_.KeyPath } | Sort-Object -Unique)) { Remove-EmptyPolicyKey $k }
             Remove-Item $backup -Force
-            Write-Host '   DoH policies restored from doh-backup.json'
+            Write-Host "   $Label restored from $FileName"
             return
-        } catch { Write-Warning "doh-backup.json is unreadable ($($_.Exception.Message)); removing Sarim's values instead." }
+        } catch { Write-Warning "$FileName is unreadable ($($_.Exception.Message)); removing Sarim's values instead." }
     } elseif (-not $Force) {
-        Write-Host '   no DoH backup: Sarim did not change browser DNS policies'
+        Write-Host "   no $FileName`: Sarim did not change $Label"
         return
     }
-    # Backup missing/corrupt: remove only values that equal what Sarim enforces.
-    foreach ($key in $BrowserPolicyKeys) {
-        $path = "Registry::HKEY_LOCAL_MACHINE\$key"
+    foreach ($v in $Enforced) {
+        $path = "Registry::HKEY_LOCAL_MACHINE\$($v.KeyPath)"
         if (-not (Test-Path $path)) { continue }
         $props = Get-ItemProperty -Path $path
-        if ($props.PSObject.Properties['DnsOverHttpsMode'] -and $props.DnsOverHttpsMode -eq 'off') { Remove-ItemProperty $path -Name DnsOverHttpsMode }
-        if ($props.PSObject.Properties['BuiltInDnsClientEnabled'] -and $props.BuiltInDnsClientEnabled -eq 0) { Remove-ItemProperty $path -Name BuiltInDnsClientEnabled }
+        if ($props.PSObject.Properties[$v.ValueName] -and $props.($v.ValueName) -eq $v.Value) { Remove-ItemProperty $path -Name $v.ValueName }
     }
+    foreach ($k in @($Enforced | ForEach-Object { $_.KeyPath } | Sort-Object -Unique)) { Remove-EmptyPolicyKey $k }
+}
+
+function Restore-BrowserPolicies {
+    # Same values as Sarim.Core.Enforcement.DohPolicyManager / BrowserGuestModePolicyManager.
+    $doh = @()
+    $guest = @()
+    foreach ($key in $BrowserPolicyKeys) {
+        $doh += [pscustomobject]@{ KeyPath = $key; ValueName = 'DnsOverHttpsMode'; Value = 'off' }
+        $doh += [pscustomobject]@{ KeyPath = $key; ValueName = 'BuiltInDnsClientEnabled'; Value = 0 }
+        $guest += [pscustomobject]@{ KeyPath = $key; ValueName = 'BrowserGuestModeEnabled'; Value = 0 }
+    }
+    $doh += [pscustomobject]@{ KeyPath = $FirefoxDohKey; ValueName = 'Enabled'; Value = 0 }
+    $doh += [pscustomobject]@{ KeyPath = $FirefoxDohKey; ValueName = 'Locked'; Value = 1 }
+    Restore-PolicyBackup 'doh-backup.json' 'browser DNS-over-HTTPS policies' $doh
+    Restore-PolicyBackup 'guest-mode-backup.json' 'browser Guest mode policies' $guest
 }
 
 # SEC-001: a user can turn any key on their own policy path into a registry symbolic link (REG_LINK
@@ -428,7 +463,7 @@ if ($lock.Locked) {
     }
     Write-Warning '-Force: creating DEV_BYPASS.flag so the service lifts every block before it is stopped.'
     if (-not (Test-Path $DevBypass)) { New-Item -ItemType File -Path $DevBypass -Force | Out-Null; $createdBypass = $true }
-    Start-Sleep -Seconds 5   # the service re-checks the flag every second and cleans hosts/DoH/Task Manager
+    Start-Sleep -Seconds 5   # the service re-checks the flag every second and cleans hosts/DoH/Guest mode/Task Manager
 }
 
 # ---------------------------------------------------------------- 2. services (Guardian first)
@@ -445,7 +480,7 @@ foreach ($name in $GuardianName, $ServiceName) {
 # ---------------------------------------------------------------- 3. system policy cleanup
 Write-Step 'Restoring registry policies and the hosts file'
 Restore-TaskManagerPolicy
-Restore-DohPolicies
+Restore-BrowserPolicies
 Remove-ExtensionPolicy
 Remove-HostsBlock
 

@@ -29,6 +29,7 @@ public sealed class BrowserWatchdogTests
     [InlineData("chrome.exe", "chrome")]
     [InlineData("MSEDGE.EXE", "edge")]
     [InlineData("brave.exe", "brave")]
+    [InlineData("FireFox.exe", "firefox")]
     [InlineData("chrome", "chrome")]
     public void Maps_watched_executables_to_heartbeat_browser_names(string exe, string browser)
     {
@@ -37,11 +38,40 @@ public sealed class BrowserWatchdogTests
 
     [Theory]
     [InlineData("msedgewebview2.exe")]
-    [InlineData("firefox.exe")]
+    [InlineData("firefox-bin.exe")]
     [InlineData("notepad.exe")]
     public void Ignores_executables_that_are_not_watched(string exe)
     {
         Assert.Null(BrowserWatchdog.BrowserForExecutable(exe));
+    }
+
+    [Fact]
+    public void Firefox_is_closed_after_the_grace_period_because_it_cannot_run_the_extension()
+    {
+        var firefox = new ProcessInfo(600, "firefox.exe", null);
+        var chromeAlive = ChromeMain;
+        Evaluate(chromeAlive, firefox);
+        _clock.Advance(TimeSpan.FromSeconds(6));
+        _tracker.Record("chrome");
+
+        Assert.Equal([firefox], Evaluate(chromeAlive, firefox));
+    }
+
+    [Fact]
+    public void Every_heartbeat_browser_is_watched_but_Firefox_cannot_send_heartbeats()
+    {
+        Assert.Subset(BrowserWatchdog.WatchedExecutables.Values.ToHashSet(), BrowserWatchdog.HeartbeatBrowsers.ToHashSet());
+        Assert.DoesNotContain("firefox", BrowserWatchdog.HeartbeatBrowsers);
+    }
+
+    [Fact]
+    public void Firefox_is_left_alone_without_strict_enforcement()
+    {
+        var firefox = new ProcessInfo(600, "firefox.exe", null);
+        _watchdog.Evaluate([firefox], webBlockActive: true, strictEnforcementAllowed: false);
+        _clock.Advance(TimeSpan.FromSeconds(10));
+
+        Assert.Empty(_watchdog.Evaluate([firefox], webBlockActive: true, strictEnforcementAllowed: false));
     }
 
     [Fact]

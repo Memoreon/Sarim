@@ -25,9 +25,8 @@ public static partial class ExtensionApiEndpoints
     public const int MaxInstanceIdLength = 64;
     private static readonly string ExtensionOrigin = $"chrome-extension://{SarimConstants.ExtensionId}";
 
-    /// <summary>The only browser names a heartbeat may carry: exactly those the watchdog enforces (bounds the tracker).</summary>
-    private static readonly HashSet<string> AllowedBrowsers =
-        new(BrowserWatchdog.WatchedExecutables.Values, StringComparer.Ordinal);
+    /// <summary>The only browser names a heartbeat may carry: watched browsers the Sarim extension runs in (bounds the tracker).</summary>
+    private static readonly IReadOnlySet<string> AllowedBrowsers = BrowserWatchdog.HeartbeatBrowsers;
 
     /// <summary>Kestrel limits for the extension API: tiny bodies and headers, bounded connections, short timeouts.</summary>
     public static void ApplyHardenedLimits(KestrelServerOptions kestrel)

@@ -29,4 +29,22 @@ public sealed class WindowsRegistryStore : IRegistryStore
         using var key = root.OpenSubKey(keyPath, writable: true);
         key?.DeleteValue(valueName, throwOnMissingValue: false);
     }
+
+    public void DeleteKeyIfEmpty(string keyPath)
+    {
+        const string stopAt = @"SOFTWARE\Policies";
+        using var root = Hklm();
+        var path = keyPath.Trim('\\');
+        while (path.Length > stopAt.Length && path.StartsWith(stopAt + @"\", StringComparison.OrdinalIgnoreCase))
+        {
+            using (var key = root.OpenSubKey(path))
+            {
+                if (key is not null && (key.ValueCount > 0 || key.SubKeyCount > 0))
+                    return;
+            }
+
+            root.DeleteSubKey(path, throwOnMissingSubKey: false);
+            path = path[..path.LastIndexOf('\\')];
+        }
+    }
 }

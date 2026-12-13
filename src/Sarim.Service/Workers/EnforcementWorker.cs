@@ -22,7 +22,7 @@ namespace Sarim.Service.Workers;
 /// </list>
 /// A locked database (antivirus, backup) never stops enforcement: the last good snapshot and settings are reused.
 /// </summary>
-public sealed class EnforcementWorker(EnforcementEngine engine, HostsFileManager hosts, DohPolicyManager doh,
+public sealed class EnforcementWorker(EnforcementEngine engine, HostsFileManager hosts, DohPolicyManager doh, BrowserGuestModePolicyManager guestMode,
     TaskManagerPolicyManager taskManager, LockStateMarker lockState, SettingsRepository settings, ISystemEnvironmentGuard guard,
     LogRepository logs, ISystemClock clock, ILogger<EnforcementWorker> logger) : BackgroundService
 {
@@ -70,6 +70,7 @@ public sealed class EnforcementWorker(EnforcementEngine engine, HostsFileManager
 
         await hosts.EnsureAsync([], CancellationToken.None);
         TryRegistry("doh", doh.Restore);
+        TryRegistry("guest-mode", guestMode.Restore);
     }
 
     private async Task TickAsync(CancellationToken ct)
@@ -99,6 +100,7 @@ public sealed class EnforcementWorker(EnforcementEngine engine, HostsFileManager
 
         _lastWebBlock = webBlockActive;
         await EnforceDohAsync(webBlockActive && _settings.DohEnforcementEnabled, ct);
+        await EnforceGuestModeAsync(webBlockActive && guard.IsStrictEnforcementAllowed(), ct);
 
         var taskManagerWanted = WantsTaskManagerLock(snapshot, _settings);
         _lastTaskManagerWanted = taskManagerWanted;
@@ -122,6 +124,26 @@ public sealed class EnforcementWorker(EnforcementEngine engine, HostsFileManager
         else if (doh.IsApplied)
         {
             TryRegistry("doh", doh.Restore);
+        }
+    }
+
+    /// <summary>
+    /// Strict web blocking only (Release, no DEV_BYPASS.flag): a Chromium Guest window runs without the Sarim extension,
+    /// so Guest mode is switched off by policy for as long as the browser watchdog is armed (SEC-017).
+    /// </summary>
+    private async Task EnforceGuestModeAsync(bool wanted, CancellationToken ct)
+    {
+        if (wanted)
+        {
+            var wasApplied = guestMode.IsApplied;
+            var repaired = false;
+            TryRegistry("guest-mode", () => repaired = guestMode.Apply());
+            if (wasApplied && repaired)
+                await LogTamperAsync("guest-mode", "Browser Guest mode policy was changed; restored.", ct);
+        }
+        else if (guestMode.IsApplied)
+        {
+            TryRegistry("guest-mode", guestMode.Restore);
         }
     }
 

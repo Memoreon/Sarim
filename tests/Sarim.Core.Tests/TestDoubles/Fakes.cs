@@ -24,6 +24,10 @@ public sealed class FakeRegistryStore : IRegistryStore
 
     public void DeleteValue(string keyPath, string valueName) => _values.Remove((keyPath, valueName));
 
+    public List<string> KeysDeletedIfEmpty { get; } = [];
+
+    public void DeleteKeyIfEmpty(string keyPath) => KeysDeletedIfEmpty.Add(keyPath);
+
     private sealed class KeyComparer : IEqualityComparer<(string Key, string Name)>
     {
         public bool Equals((string Key, string Name) x, (string Key, string Name) y) =>

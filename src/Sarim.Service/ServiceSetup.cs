@@ -66,6 +66,7 @@ public static class ServiceSetup
         services.AddSingleton(sp => new HostsFileManager(hostsPath, sp.GetRequiredService<ILogger<HostsFileManager>>()));
         services.AddSingleton<IRegistryStore, WindowsRegistryStore>();
         services.AddSingleton(sp => new DohPolicyManager(sp.GetRequiredService<IRegistryStore>(), Path.Combine(dataDirectory, "doh-backup.json")));
+        services.AddSingleton(sp => new BrowserGuestModePolicyManager(sp.GetRequiredService<IRegistryStore>(), Path.Combine(dataDirectory, "guest-mode-backup.json")));
         services.AddSingleton<IUserHiveRegistry, WindowsUserHiveRegistry>();
         services.AddSingleton(sp => new TaskManagerPolicyManager(sp.GetRequiredService<IUserHiveRegistry>(), Path.Combine(dataDirectory, "taskmgr-backup.json")));
         services.AddSingleton(_ => new LockStateMarker(Path.Combine(dataDirectory, "lock-state.json")));

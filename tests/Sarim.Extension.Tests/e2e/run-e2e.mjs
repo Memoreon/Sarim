@@ -201,6 +201,15 @@ try {
   const clockText = await page.textContent('#clock');
   check('blocked page shows the lock countdown', /^2:1\d:\d\d$/.test(clockText ?? ''), clockText);
   check('blocked page carries the original address', (await page.textContent('#address')) === site('social.test', '/feed'));
+  // SEC-017: only blocked.html is web accessible; its own CSS and bundled font must still load on the extension origin.
+  const styled = await page.evaluate(async () => {
+    await document.fonts.ready;
+    const sheets = [...document.styleSheets].filter((s) => { try { return s.cssRules.length > 0; } catch { return false; } });
+    return { sheets: sheets.length, font: document.fonts.check('16px "IBM Plex Sans Arabic"'),
+      family: getComputedStyle(document.body).fontFamily };
+  });
+  check('blocked page loads its stylesheets and bundled font', styled.sheets === 3 && styled.font && /IBM Plex Sans Arabic/.test(styled.family),
+    JSON.stringify(styled));
   await page.screenshot({ path: path.join(shots, 'blocked-domain.png') });
 
   await goto(site('www.social.test'));

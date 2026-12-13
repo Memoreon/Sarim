@@ -8,6 +8,7 @@ public sealed class DohPolicyManagerTests : IDisposable
     private const string Chrome = @"SOFTWARE\Policies\Google\Chrome";
     private const string Edge = @"SOFTWARE\Policies\Microsoft\Edge";
     private const string Brave = @"SOFTWARE\Policies\BraveSoftware\Brave";
+    private const string FirefoxDoh = @"SOFTWARE\Policies\Mozilla\Firefox\DNSOverHTTPS";
 
     private readonly string _dir = Path.Combine(Path.GetTempPath(), "sarim-tests", Guid.NewGuid().ToString("N"));
     private readonly FakeRegistryStore _registry = new();
@@ -33,6 +34,69 @@ public sealed class DohPolicyManagerTests : IDisposable
         Assert.Equal("off", _registry.GetValue(key, "DnsOverHttpsMode"));
         Assert.Equal(0, _registry.GetValue(key, "BuiltInDnsClientEnabled"));
         Assert.True(manager.IsApplied);
+    }
+
+    [Fact]
+    public void Apply_turns_off_and_locks_Firefox_DoH()
+    {
+        NewManager().Apply();
+
+        Assert.Equal(0, _registry.GetValue(FirefoxDoh, "Enabled"));
+        Assert.Equal(1, _registry.GetValue(FirefoxDoh, "Locked"));
+    }
+
+    [Fact]
+    public void Restore_removes_Firefox_DoH_values_and_its_empty_policy_key()
+    {
+        var manager = NewManager();
+        manager.Apply();
+
+        manager.Restore();
+
+        Assert.Null(_registry.GetValue(FirefoxDoh, "Enabled"));
+        Assert.Null(_registry.GetValue(FirefoxDoh, "Locked"));
+        Assert.Contains(FirefoxDoh, _registry.KeysDeletedIfEmpty);
+    }
+
+    [Fact]
+    public void Restore_puts_back_a_Firefox_DoH_policy_set_by_an_administrator()
+    {
+        _registry.SetValue(FirefoxDoh, "Enabled", 1);
+        var manager = NewManager();
+
+        manager.Apply();
+        manager.Restore();
+
+        Assert.Equal(1, _registry.GetValue(FirefoxDoh, "Enabled"));
+        Assert.Null(_registry.GetValue(FirefoxDoh, "Locked"));
+    }
+
+    [Fact]
+    public void Backup_from_an_older_version_is_extended_before_new_values_are_changed()
+    {
+        // Written by a version that only managed Chrome's DoH, while a block was active (upgrade mid-lock).
+        Directory.CreateDirectory(_dir);
+        File.WriteAllText(BackupPath,
+            """[{"KeyPath":"SOFTWARE\\Policies\\Google\\Chrome","ValueName":"DnsOverHttpsMode","Kind":"string","Dword":null,"Text":"secure"}]""");
+        _registry.SetValue(FirefoxDoh, "Enabled", 1);
+        var manager = NewManager();
+
+        manager.Apply();
+        Assert.Equal(0, _registry.GetValue(FirefoxDoh, "Enabled"));
+        manager.Restore();
+
+        Assert.Equal("secure", _registry.GetValue(Chrome, "DnsOverHttpsMode"));
+        Assert.Equal(1, _registry.GetValue(FirefoxDoh, "Enabled"));
+        Assert.Null(_registry.GetValue(FirefoxDoh, "Locked"));
+        Assert.Null(_registry.GetValue(Edge, "BuiltInDnsClientEnabled"));
+    }
+
+    [Fact]
+    public void Doh_policies_do_not_touch_Guest_mode()
+    {
+        NewManager().Apply();
+
+        Assert.Null(_registry.GetValue(Chrome, "BrowserGuestModeEnabled"));
     }
 
     [Fact]
@@ -110,6 +174,7 @@ public sealed class DohPolicyManagerTests : IDisposable
 
         Assert.Null(_registry.GetValue(Chrome, "DnsOverHttpsMode"));
         Assert.Null(_registry.GetValue(Chrome, "BuiltInDnsClientEnabled"));
+        Assert.Null(_registry.GetValue(FirefoxDoh, "Locked"));
         Assert.False(manager.IsApplied);
     }
 }

@@ -9,40 +9,33 @@ public interface IRegistryStore
     object? GetValue(string keyPath, string valueName);
     void SetValue(string keyPath, string valueName, object value);
     void DeleteValue(string keyPath, string valueName);
+
+    /// <summary>
+    /// Deletes <paramref name="keyPath"/> when it holds no values and no subkeys, then each parent that is left empty,
+    /// stopping at <c>SOFTWARE\Policies</c>. A no-op for a missing key.
+    /// </summary>
+    void DeleteKeyIfEmpty(string keyPath);
 }
 
 /// <summary>
-/// Forces Chromium browsers to use the OS resolver (so hosts-file blocks apply) by setting
-/// <c>DnsOverHttpsMode=off</c> and <c>BuiltInDnsClientEnabled=0</c> policies while a web block is active.
-/// Original values are written to a backup file <i>before</i> anything is changed, so they can be
-/// restored exactly — even after a crash or service restart.
+/// Sets a fixed group of HKLM policy values and restores them exactly. Original values are written to a backup file
+/// <i>before</i> anything is changed, so they can be restored even after a crash or service restart.
 /// </summary>
-public sealed class DohPolicyManager(IRegistryStore registry, string backupFilePath)
+public abstract class RegistryPolicyManager(IRegistryStore registry, string backupFilePath,
+    IReadOnlyList<(string KeyPath, string ValueName, object Value)> desiredValues)
 {
-    private static readonly string[] BrowserPolicyKeys =
-    [
-        @"SOFTWARE\Policies\Google\Chrome",
-        @"SOFTWARE\Policies\Microsoft\Edge",
-        @"SOFTWARE\Policies\BraveSoftware\Brave",
-    ];
-
-    public static IReadOnlyList<(string KeyPath, string ValueName, object Value)> DesiredValues { get; } =
-        BrowserPolicyKeys.SelectMany(key => new (string, string, object)[]
-        {
-            (key, "DnsOverHttpsMode", "off"),
-            (key, "BuiltInDnsClientEnabled", 0),
-        }).ToList();
-
     public bool IsApplied => File.Exists(backupFilePath);
 
     /// <summary>Applies the policy values. Returns true when any value had to be changed.</summary>
     public bool Apply()
     {
         if (!IsApplied)
-            WriteBackup(DesiredValues.Select(d => BackupEntry.From(d.KeyPath, d.ValueName, registry.GetValue(d.KeyPath, d.ValueName))).ToList());
+            WriteBackup(desiredValues.Select(Capture).ToList());
+        else
+            BackUpValuesMissingFromBackup();
 
         var changed = false;
-        foreach (var (key, name, value) in DesiredValues)
+        foreach (var (key, name, value) in desiredValues)
         {
             if (Equals(registry.GetValue(key, name), value))
                 continue;
@@ -59,17 +52,9 @@ public sealed class DohPolicyManager(IRegistryStore registry, string backupFileP
         if (!IsApplied)
             return;
 
-        List<BackupEntry> entries;
-        try
-        {
-            entries = JsonSerializer.Deserialize<List<BackupEntry>>(SafeFile.TryReadAllText(backupFilePath) ?? "[]") ?? [];
-        }
-        catch (JsonException)
-        {
-            // Backup is unreadable: the originals are lost, so remove what Sarim enforces rather than
-            // leaving browsers' secure DNS switched off forever.
-            entries = DesiredValues.Select(d => BackupEntry.From(d.KeyPath, d.ValueName, null)).ToList();
-        }
+        // Backup is unreadable: the originals are lost, so remove what Sarim enforces rather than leaving the
+        // policies in place forever.
+        var entries = ReadBackup() ?? desiredValues.Select(d => BackupEntry.From(d.KeyPath, d.ValueName, null)).ToList();
 
         foreach (var entry in entries)
         {
@@ -80,7 +65,44 @@ public sealed class DohPolicyManager(IRegistryStore registry, string backupFileP
                 registry.SetValue(entry.KeyPath, entry.ValueName, original);
         }
 
+        // A policy key left empty still marks the browser as "managed by your organization" (Firefox shows it).
+        foreach (var key in entries.Select(e => e.KeyPath).Distinct(StringComparer.OrdinalIgnoreCase))
+            registry.DeleteKeyIfEmpty(key);
+
         File.Delete(backupFilePath);
+    }
+
+    private BackupEntry Capture((string KeyPath, string ValueName, object Value) d) =>
+        BackupEntry.From(d.KeyPath, d.ValueName, registry.GetValue(d.KeyPath, d.ValueName));
+
+    /// <summary>
+    /// A backup written by an older version (before a value joined this group) lacks that value: record its original
+    /// now, before it is first changed, so <see cref="Restore"/> puts it back too.
+    /// </summary>
+    private void BackUpValuesMissingFromBackup()
+    {
+        if (ReadBackup() is not { } entries)
+            return;
+
+        var missing = desiredValues
+            .Where(d => !entries.Any(e => string.Equals(e.KeyPath, d.KeyPath, StringComparison.OrdinalIgnoreCase) &&
+                                          string.Equals(e.ValueName, d.ValueName, StringComparison.OrdinalIgnoreCase)))
+            .Select(Capture)
+            .ToList();
+        if (missing.Count > 0)
+            WriteBackup([.. entries, .. missing]);
+    }
+
+    private List<BackupEntry>? ReadBackup()
+    {
+        try
+        {
+            return JsonSerializer.Deserialize<List<BackupEntry>>(SafeFile.TryReadAllText(backupFilePath) ?? "[]") ?? [];
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
     }
 
     private void WriteBackup(List<BackupEntry> entries)
@@ -105,4 +127,45 @@ public sealed class DohPolicyManager(IRegistryStore registry, string backupFileP
             _ => null,
         };
     }
+}
+
+/// <summary>
+/// Forces browsers to use the OS resolver (so hosts-file blocks apply) while a web block is active: Chromium
+/// (Chrome/Edge/Brave) gets <c>DnsOverHttpsMode=off</c> and <c>BuiltInDnsClientEnabled=0</c>; Firefox gets its
+/// <c>DNSOverHTTPS</c> policy with <c>Enabled=0</c> and <c>Locked=1</c> (SEC-012).
+/// </summary>
+public sealed class DohPolicyManager(IRegistryStore registry, string backupFilePath)
+    : RegistryPolicyManager(registry, backupFilePath, DesiredValues)
+{
+    public static IReadOnlyList<string> ChromiumPolicyKeys { get; } =
+    [
+        @"SOFTWARE\Policies\Google\Chrome",
+        @"SOFTWARE\Policies\Microsoft\Edge",
+        @"SOFTWARE\Policies\BraveSoftware\Brave",
+    ];
+
+    public const string FirefoxDohPolicyKey = @"SOFTWARE\Policies\Mozilla\Firefox\DNSOverHTTPS";
+
+    public static IReadOnlyList<(string KeyPath, string ValueName, object Value)> DesiredValues { get; } =
+    [
+        .. ChromiumPolicyKeys.SelectMany(key => new (string, string, object)[]
+        {
+            (key, "DnsOverHttpsMode", "off"),
+            (key, "BuiltInDnsClientEnabled", 0),
+        }),
+        (FirefoxDohPolicyKey, "Enabled", 0),
+        (FirefoxDohPolicyKey, "Locked", 1),
+    ];
+}
+
+/// <summary>
+/// Turns off Chromium Guest mode (<c>BrowserGuestModeEnabled=0</c>) while strict web blocking is enforcing: a Guest
+/// window runs without extensions, so it would browse past the Sarim extension while the main profile keeps sending
+/// heartbeats (SEC-017).
+/// </summary>
+public sealed class BrowserGuestModePolicyManager(IRegistryStore registry, string backupFilePath)
+    : RegistryPolicyManager(registry, backupFilePath, DesiredValues)
+{
+    public static IReadOnlyList<(string KeyPath, string ValueName, object Value)> DesiredValues { get; } =
+        DohPolicyManager.ChromiumPolicyKeys.Select(key => (key, "BrowserGuestModeEnabled", (object)0)).ToList();
 }
